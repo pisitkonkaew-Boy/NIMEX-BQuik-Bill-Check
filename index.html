@@ -506,24 +506,42 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
 <script>const NXC = (() => {
-  const MAGIC = [78, 88, 69, 49]; // "NXE1"
-  const ITER = 310000;
-  const key = async (pw, salt) => crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: ITER },
-    await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']), { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  // NXE1: password only.  NXE2: data under a fresh AES key wrapped with an RSA public key; the private key is stored
+  // encrypted with the owner's password, so new data can be sealed later from the public key without knowing the password.
+  const M1 = [78, 88, 69, 49], M2 = [78, 88, 69, 50], ITER = 310000, te = new TextEncoder(), td = new TextDecoder();
+  const b64 = (u) => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+  const ub64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const pwKey = async (pw, salt) => crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: ITER },
+    await crypto.subtle.importKey('raw', te.encode(pw), 'PBKDF2', false, ['deriveKey']), { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
   const pipe = async (bytes, T) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new T('gzip'))).arrayBuffer());
-  async function seal(obj, pw) {
-    const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
-    const z = await pipe(new TextEncoder().encode(JSON.stringify(obj)), CompressionStream);
-    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await key(pw, salt), z));
-    const out = new Uint8Array(4 + 16 + 12 + ct.length); out.set(MAGIC); out.set(salt, 4); out.set(iv, 20); out.set(ct, 32); return out;
+  const gz = (b) => pipe(b, CompressionStream), gunz = (b) => pipe(b, DecompressionStream);
+  const RSA = { name: 'RSA-OAEP', hash: 'SHA-256' };
+  async function sealPub(obj, head) { // head = {pub, priv} from an existing NXE2 file or a new key pair
+    const k = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt']), iv = crypto.getRandomValues(new Uint8Array(12));
+    const pub = await crypto.subtle.importKey('jwk', head.pub, RSA, false, ['encrypt']);
+    const wrapped = new Uint8Array(await crypto.subtle.encrypt(RSA, pub, await crypto.subtle.exportKey('raw', k)));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, await gz(te.encode(JSON.stringify(obj)))));
+    const h = te.encode(JSON.stringify({ v: 2, made: new Date().toISOString(), pub: head.pub, priv: head.priv, key: b64(wrapped), iv: b64(iv) }));
+    const out = new Uint8Array(8 + h.length + ct.length); out.set(M2); new DataView(out.buffer).setUint32(4, h.length); out.set(h, 8); out.set(ct, 8 + h.length); return out;
   }
+  async function seal(obj, pw) {
+    const kp = await crypto.subtle.generateKey({ ...RSA, modulusLength: 3072, publicExponent: new Uint8Array([1, 0, 1]) }, true, ['encrypt', 'decrypt']);
+    const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+    const pk = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await pwKey(pw, salt), await crypto.subtle.exportKey('pkcs8', kp.privateKey)));
+    return sealPub(obj, { pub: await crypto.subtle.exportKey('jwk', kp.publicKey), priv: { salt: b64(salt), iv: b64(iv), ct: b64(pk) } });
+  }
+  const is = (b, M) => M.every((m, i) => b[i] === m);
+  function header(buf) { const b = new Uint8Array(buf); if (!is(b, M2)) return null; const n = new DataView(b.buffer, b.byteOffset).getUint32(4); return { h: JSON.parse(td.decode(b.subarray(8, 8 + n))), ct: b.subarray(8 + n) }; }
   async function open(buf, pw) {
     const b = new Uint8Array(buf);
-    if (MAGIC.some((m, i) => b[i] !== m)) throw new Error('format');
-    let z; try { z = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(20, 32) }, await key(pw, b.slice(4, 20)), b.slice(32)); } catch { throw new Error('password'); }
-    return JSON.parse(new TextDecoder().decode(await pipe(new Uint8Array(z), DecompressionStream)));
+    if (is(b, M1)) { let z; try { z = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(20, 32) }, await pwKey(pw, b.slice(4, 20)), b.slice(32)); } catch { throw new Error('password'); } return JSON.parse(td.decode(await gunz(new Uint8Array(z)))); }
+    const x = header(b); if (!x) throw new Error('format');
+    let pk; try { pk = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: ub64(x.h.priv.iv) }, await pwKey(pw, ub64(x.h.priv.salt)), ub64(x.h.priv.ct)); } catch { throw new Error('password'); }
+    const priv = await crypto.subtle.importKey('pkcs8', pk, RSA, false, ['decrypt']);
+    const k = await crypto.subtle.importKey('raw', await crypto.subtle.decrypt(RSA, priv, ub64(x.h.key)), 'AES-GCM', false, ['decrypt']);
+    return JSON.parse(td.decode(await gunz(new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: ub64(x.h.iv) }, k, x.ct)))));
   }
-  return { seal, open };
+  return { seal, sealPub, open, header };
 })();
 if (typeof module !== 'undefined') module.exports = NXC;
 
