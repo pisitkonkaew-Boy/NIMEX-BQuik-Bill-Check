@@ -43,7 +43,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .btn{min-height:38px;padding:0 14px;border-radius:8px;border:1px solid var(--rule);background:var(--card);cursor:pointer;white-space:nowrap}
 .btn.gold{background:var(--gold);border-color:var(--gold);color:var(--navy);font-weight:600}
 .btn.sm{min-height:30px;padding:0 10px;font-size:13px}
-.page{padding:20px 22px 90px;max-width:1400px}
+.page{padding:20px 22px 90px;max-width:none}
+[data-drill]{cursor:pointer}.kpi[data-drill]{transition:transform .12s,box-shadow .12s}.kpi[data-drill]:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(11,37,69,.28)}.kpi[data-drill]:focus-visible,[data-drill]:focus-visible{outline:3px solid var(--gold);outline-offset:2px}.legend [data-drill]:hover,.pill-h[data-drill]:hover,td[data-drill]:hover{text-decoration:underline}.vbar [data-drill]:hover,.track [data-drill]:hover{filter:brightness(1.15)}.pill-h[data-drill]{border-color:var(--gold)}
 .pills{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
 .pill-h{background:var(--card);border:1px solid var(--rule);border-radius:99px;padding:3px 12px;font-size:13px;color:var(--mute)}
 .pill-h b{color:var(--ink);font-weight:500}
@@ -602,7 +603,7 @@ function V(w) {
   return { ...w.out, results, summary };
 }
 const shownNo = (r) => r.noReceipt ? '— ไม่มีเลขที่ในรายงาน' : r.receiptNo;
-const S = { wi: -1, page: 'overview', status: 'all', q: '', showInfo: true, unrev: false, open: new Set() };
+const S = { wi: -1, page: 'overview', status: 'all', branch: '', q: '', showInfo: true, unrev: false, open: new Set() };
 const wk = () => (S.wi < 0 ? ALLW : W[S.wi]), prev = () => (S.wi > 0 ? W[S.wi - 1] : null);
 const wkOf = (r) => WEEK.get(r.week) || wk();
 const periodTxt = (w) => `${BC.dstr(w.out.meta.from)} – ${BC.dstr(w.out.meta.to)}`;
@@ -624,10 +625,18 @@ function renderChrome() {
   $('#footNote').textContent = `${W.length} งวด · มีใบอนุมัติ ${W.filter((w) => w.hasZip).length} งวด · หมายเหตุบันทึกในเครื่องนี้`;
 }
 document.addEventListener('click', (e) => {
-  const p = e.target.closest('[data-page]'); if (p) { S.page = p.dataset.page; S.status = 'all'; render(); scrollTo(0, 0); return; }
-  const w = e.target.closest('[data-week]'); if (w) { S.wi = +w.dataset.week; S.open.clear(); render(); }
+  const p = e.target.closest('[data-page]'); if (p) { S.page = p.dataset.page; S.status = 'all'; S.branch = ''; render(); scrollTo(0, 0); return; }
+  const w = e.target.closest('[data-week]'); if (w) { e.preventDefault(); S.wi = +w.dataset.week; S.open.clear(); render(); }
 });
 let pqT; $('#plateQ').addEventListener('input', (e) => { clearTimeout(pqT); pqT = setTimeout(() => { const v = e.target.value.trim(); S.q = v; if (v) { S.wi = -1; S.page = 'bills'; S.status = 'all'; S.unrev = false; } render(); }, 250); });
+function drill(spec) {
+  const o = Object.fromEntries(spec.split(';').filter(Boolean).map((x) => { const i = x.indexOf('='); return [x.slice(0, i), decodeURIComponent(x.slice(i + 1))]; }));
+  if ('w' in o) S.wi = +o.w;
+  S.page = o.page || 'bills'; S.status = o.st || 'all'; S.branch = o.br || ''; S.q = ''; S.unrev = false; S.open.clear(); $('#plateQ').value = '';
+  render(); scrollTo(0, 0);
+}
+document.addEventListener('click', (e) => { const d = e.target.closest('[data-drill]'); if (!d) return; e.preventDefault(); e.stopImmediatePropagation(); drill(d.dataset.drill); }, true);
+document.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-drill]')) { e.preventDefault(); drill(e.target.dataset.drill); } });
 const themeLbl = () => { $('#theme').textContent = document.documentElement.dataset.theme === 'dark' ? 'โหมดสว่าง' : 'โหมดมืด'; }; themeLbl();
 $('#theme').onclick = () => { const d = document.documentElement.dataset.theme === 'dark' ? '' : 'dark'; document.documentElement.dataset.theme = d; try { localStorage.setItem('nx.theme', d); } catch {} themeLbl(); };
 
@@ -641,9 +650,10 @@ function delta(cur, pv, money, lowerIsBetter = true) {
 function weekRows() { return W.map((w, i) => ({ w, i, s: V(w).summary })); }
 function weekTable() {
   const rows = weekRows(), T = (f) => rows.reduce((a, x) => a + x.s[f], 0);
-  return `<div class="card"><h3>แยกรายงวด</h3><p class="sub">กดที่งวดเพื่อเปิดดูเฉพาะงวดนั้น · ผ่าน รวมบิลที่ทำเครื่องหมายตรวจแล้ว</p><div class="tbl" style="max-height:none"><table class="stack"><thead><tr><th>งวด</th><th class="n">บิล</th><th class="n">ยอดวางบิล</th><th class="n">ผ่าน</th><th class="n">ต้องตรวจ</th><th class="n">ไม่ผ่าน</th><th class="n">ไม่มีใบอนุมัติ</th><th class="n">ยอดเสี่ยง</th><th class="n">อัตราผ่าน</th></tr></thead><tbody>
-  ${rows.map(({ w, i, s }) => `<tr class="bill" data-week="${i}" ${i === S.wi ? 'style="font-weight:600"' : ''}><td>${esc(w.label)}</td><td class="n">${s.bills}</td><td class="n">${fmt(s.billTotal)}</td><td class="n">${s.pass}</td><td class="n">${s.check}</td><td class="n">${s.fail}</td><td class="n">${s.noapproval}</td><td class="n ${s.atRisk ? 'diff' : ''}">${fmt(s.atRisk)}</td><td class="n">${s.bills ? Math.round((s.pass / s.bills) * 100) : 0}%</td></tr>`).join('')}
-  <tr style="font-weight:600;border-top:2px solid var(--rule)"><td>รวมทุกงวด</td><td class="n">${T('bills')}</td><td class="n">${fmt(T('billTotal'))}</td><td class="n">${T('pass')}</td><td class="n">${T('check')}</td><td class="n">${T('fail')}</td><td class="n">${T('noapproval')}</td><td class="n">${fmt(T('atRisk'))}</td><td class="n">${T('bills') ? Math.round((T('pass') / T('bills')) * 100) : 0}%</td></tr></tbody></table></div></div>`;
+  return `<div class="card"><h3>แยกรายงวด</h3><p class="sub">กดชื่องวดเพื่อเปิดงวดนั้น · กดตัวเลขเพื่อดูบิล · ผ่าน รวมบิลที่ทำเครื่องหมายตรวจแล้ว</p><div class="tbl" style="max-height:none"><table class="stack"><thead><tr><th>งวด</th><th class="n">บิล</th><th class="n">ยอดวางบิล</th><th class="n">ผ่าน</th><th class="n">ต้องตรวจ</th><th class="n">ไม่ผ่าน</th><th class="n">ไม่มีใบอนุมัติ</th><th class="n">ยอดเสี่ยง</th><th class="n">อัตราผ่าน</th></tr></thead><tbody>
+  ${rows.map(({ w, i, s }) => { const c = (st, v, cls = '') => `<td class="n ${cls}" data-drill="w=${i};st=${st}" title="ดูบิล">${v}</td>`;
+    return `<tr class="bill" ${i === S.wi ? 'style="font-weight:600"' : ''}><td data-week="${i}" title="เปิดงวดนี้"><a href="#">${esc(w.label)}</a></td>${c('all', s.bills)}${c('all', fmt(s.billTotal))}${c('pass', s.pass)}${c('check', s.check)}${c('fail', s.fail)}${c('noapproval', s.noapproval)}${c('bad', fmt(s.atRisk), s.atRisk ? 'diff' : '')}${c('pass', (s.bills ? Math.round((s.pass / s.bills) * 100) : 0) + '%')}</tr>`; }).join('')}
+  <tr style="font-weight:600;border-top:2px solid var(--rule)"><td>รวมทุกงวด</td>${[['all', T('bills')], ['all', fmt(T('billTotal'))], ['pass', T('pass')], ['check', T('check')], ['fail', T('fail')], ['noapproval', T('noapproval')], ['bad', fmt(T('atRisk'))], ['pass', (T('bills') ? Math.round((T('pass') / T('bills')) * 100) : 0) + '%']].map(([st, v]) => `<td class="n" data-drill="w=-1;st=${st}">${v}</td>`).join('')}</tr></tbody></table></div></div>`;
 }
 function branchAgg(o) {
   const m = new Map();
@@ -654,66 +664,68 @@ function branchAgg(o) {
 }
 function branchTable(o) {
   const rows = branchAgg(o);
-  return `<div class="card"><h3>แยกตามสาขา บี-ควิก</h3><p class="sub">${rows.length} สาขา · เรียงจากยอดเสี่ยงและจำนวนบิลมีปัญหา · กดเพื่อดูบิลของสาขานั้น</p><div class="tbl"><table class="stack"><thead><tr><th>สาขา</th><th class="n">บิล</th><th class="n">ยอดวางบิล</th><th class="n">ผ่าน</th><th class="n">ต้องตรวจ</th><th class="n">ไม่ผ่าน</th><th class="n">ไม่มีใบอนุมัติ</th><th class="n">ยอดเสี่ยง</th><th class="n">อัตราผ่าน</th></tr></thead><tbody>
-  ${rows.map((a) => `<tr class="bill" data-branch="${esc(a.branch)}"><td>${esc(a.branch)}</td><td class="n">${a.bills}</td><td class="n">${fmt(a.total)}</td><td class="n">${a.pass}</td><td class="n">${a.check}</td><td class="n">${a.fail}</td><td class="n">${a.noapproval}</td><td class="n ${a.atRisk ? 'diff' : ''}">${fmt(a.atRisk)}</td><td class="n">${Math.round(a.rate * 100)}%</td></tr>`).join('')}</tbody></table></div></div>`;
+  return `<div class="card"><h3>แยกตามสาขา บี-ควิก</h3><p class="sub">${rows.length} สาขา · เรียงจากยอดเสี่ยงและจำนวนบิลมีปัญหา · กดชื่อสาขาหรือตัวเลขเพื่อดูบิล</p><div class="tbl"><table class="stack"><thead><tr><th>สาขา</th><th class="n">บิล</th><th class="n">ยอดวางบิล</th><th class="n">ผ่าน</th><th class="n">ต้องตรวจ</th><th class="n">ไม่ผ่าน</th><th class="n">ไม่มีใบอนุมัติ</th><th class="n">ยอดเสี่ยง</th><th class="n">อัตราผ่าน</th></tr></thead><tbody>
+  ${rows.map((a) => { const b = encodeURIComponent(a.branch), c = (st, v, cls = '') => `<td class="n ${cls}" data-drill="br=${b};st=${st}">${v}</td>`;
+    return `<tr class="bill"><td data-drill="br=${b};st=all"><a href="#">${esc(a.branch)}</a></td>${c('all', a.bills)}${c('all', fmt(a.total))}${c('pass', a.pass)}${c('check', a.check)}${c('fail', a.fail)}${c('noapproval', a.noapproval)}${c('bad', fmt(a.atRisk), a.atRisk ? 'diff' : '')}${c('pass', Math.round(a.rate * 100) + '%')}</tr>`; }).join('')}</tbody></table></div></div>`;
 }
 function overview() {
   const o = V(wk()), s = o.summary, pw = prev(), ps = pw && pw.hasZip && wk().hasZip ? V(pw).summary : null, pt = pw ? V(pw).summary : null;
   const nIss = (out) => out.results.flatMap((r) => r.issues).filter((i) => i.sev !== 'info').length;
   const k = [
-    ['ยอดวางบิลสุทธิ', fmt(s.billTotal), `${s.bills} บิล${s.void ? ` · ยกเลิก/ลดหนี้ ${s.void}` : ''}`, delta(s.billTotal, pt?.billTotal, true, false).replace('d up', 'd na').replace('d dn', 'd na'), 'b-grey'],
-    ['ผ่าน', s.pass, s.reviewed ? `รวมที่ตรวจแล้ว ${s.reviewed} บิล` : 'ตรงทุกบาททุกบรรทัด', delta(s.pass, ps?.pass, false, false), 'b-blue'],
-    ['ต้องตรวจ', s.check, 'ยอดตรง มีจุดต้องดู', delta(s.check, ps?.check), 'b-gold'],
-    ['ไม่ผ่าน', s.fail, 'ยอด/รายการ/ลูกค้าไม่ตรง', delta(s.fail, ps?.fail), 'b-red'],
-    ['ไม่มีใบอนุมัติ', s.noapproval, 'วางบิลโดยไม่มีใบเซ็น', delta(s.noapproval, ps?.noapproval), 'b-red2'],
-    ['ยอดเสี่ยง', fmt(s.atRisk), 'บาท (ไม่ผ่าน + ไม่มีใบอนุมัติ)', delta(s.atRisk, ps?.atRisk, true), 'b-red'],
+    ['ยอดวางบิลสุทธิ', fmt(s.billTotal), `${s.bills} บิล${s.void ? ` · ยกเลิก/ลดหนี้ ${s.void}` : ''}`, delta(s.billTotal, pt?.billTotal, true, false).replace('d up', 'd na').replace('d dn', 'd na'), 'b-grey', 'st=all'],
+    ['ผ่าน', s.pass, s.reviewed ? `รวมที่ตรวจแล้ว ${s.reviewed} บิล` : 'ตรงทุกบาททุกบรรทัด', delta(s.pass, ps?.pass, false, false), 'b-blue', 'st=pass'],
+    ['ต้องตรวจ', s.check, 'ยอดตรง มีจุดต้องดู', delta(s.check, ps?.check), 'b-gold', 'st=check'],
+    ['ไม่ผ่าน', s.fail, 'ยอด/รายการ/ลูกค้าไม่ตรง', delta(s.fail, ps?.fail), 'b-red', 'st=fail'],
+    ['ไม่มีใบอนุมัติ', s.noapproval, 'วางบิลโดยไม่มีใบเซ็น', delta(s.noapproval, ps?.noapproval), 'b-red2', 'st=noapproval'],
+    ['ยอดเสี่ยง', fmt(s.atRisk), 'บาท (ไม่ผ่าน + ไม่มีใบอนุมัติ)', delta(s.atRisk, ps?.atRisk, true), 'b-red', 'st=bad'],
   ];
   if (!wk().hasZip) {
     const dq = o.results.filter((r) => r.issues.some((i) => i.sev === 'warn' || i.sev === 'error')).length;
-    k.splice(1, k.length - 1, ['รอใบอนุมัติ', s.pending, 'ยังไม่ได้รับไฟล์ใบอนุมัติ', '', 'b-grey'],
-      ['ตรวจได้จากใบอนุมัติงวดอื่น', s.bills - s.pending, `ผ่าน ${s.pass} · ต้องตรวจ ${s.check} · ไม่ผ่าน ${s.fail}`, '', 'b-blue'],
-      ['ยกเลิก / ลดหนี้', s.void, 'ไม่นำมาตรวจ', '', 'b-grey'],
-      ['ข้อมูลผิดปกติ', dq, 'บิลที่ต้องดู (เช่น เลขไมล์)', '', dq ? 'b-gold' : 'b-grey']);
-  } else if (s.pending) k.splice(1, 0, ['รอใบอนุมัติ', s.pending, 'ยังไม่ได้รับไฟล์ใบอนุมัติ', '', 'b-grey']);
-  if (wk().hasZip && s.verify) k.splice(3, 0, ['รอยืนยันจากภาพ', s.verify, 'ใบอนุมัติอ่าน OCR ไม่ชัด', '', 'b-grey']);
+    k.splice(1, k.length - 1, ['รอใบอนุมัติ', s.pending, 'ยังไม่ได้รับไฟล์ใบอนุมัติ', '', 'b-grey', 'st=pending'],
+      ['ตรวจได้จากใบอนุมัติงวดอื่น', s.bills - s.pending, `ผ่าน ${s.pass} · ต้องตรวจ ${s.check} · ไม่ผ่าน ${s.fail}`, '', 'b-blue', 'st=matched'],
+      ['ยกเลิก / ลดหนี้', s.void, 'ไม่นำมาตรวจ', '', 'b-grey', 'st=void'],
+      ['ข้อมูลผิดปกติ', dq, 'บิลที่ต้องดู (เช่น เลขไมล์)', '', dq ? 'b-gold' : 'b-grey', 'page=issues']);
+  } else if (s.pending) k.splice(1, 0, ['รอใบอนุมัติ', s.pending, 'ยังไม่ได้รับไฟล์ใบอนุมัติ', '', 'b-grey', 'st=pending']);
+  if (wk().hasZip && s.verify) k.splice(3, 0, ['รอยืนยันจากภาพ', s.verify, 'ใบอนุมัติอ่าน OCR ไม่ชัด', '', 'b-grey', 'st=verify']);
   const segs = ['pass', 'pass-note', 'reviewed', 'check', 'verify', 'fail', 'noapproval', 'pending'].map((st) => { const rs = o.results.filter((r) => r.status === st); return { st, n: rs.length, amt: rs.reduce((a, r) => a + r.total, 0) }; }).filter((x) => x.n);
   const rk = { noapproval: 0, fail: 1, check: 2, verify: 3, pending: 4, void: 5, pass: 6, 'pass-note': 6 };
   const bad = o.results.filter((r) => ['fail', 'noapproval', 'check'].includes(r.status) || r.issues.some((i) => i.sev === 'warn' || i.sev === 'error')).sort((a, b) => rk[a.status] - rk[b.status]);
   const maxT = Math.max(...W.map((w) => w.out.summary.billTotal));
   const trendRows = []; W.forEach((w, i) => { if (i) { const gap = (w.out.meta.from - W[i - 1].out.meta.to) / 864e5; if (gap > 1.5) { const a = new Date(+W[i - 1].out.meta.to + 864e5), b = new Date(+w.out.meta.from - 864e5); trendRows.push(`<div class="row"><span>${BC.dstr(a).slice(0, 5)}–${BC.dstr(b).slice(0, 5)}</span><span class="sub" style="margin:0">ไม่มีรายงานงวดนี้</span><span></span></div>`); } }
     const r = V(w).results; const part = (sts) => r.filter((x) => sts.includes(x.status)).reduce((a, x) => a + x.total, 0);
-    trendRows.push(`<div class="row" data-week="${i}" style="cursor:pointer${i === S.wi ? ';font-weight:600' : ''}"><span>${esc(w.label)}</span><div class="track" style="width:${(w.out.summary.billTotal / maxT) * 100}%"><div class="c-pass" style="flex:${part(['pass', 'pass-note', 'reviewed'])}"></div><div class="c-check" style="flex:${part(['check'])}"></div><div class="c-fail" style="flex:${part(['fail', 'noapproval'])}"></div><div class="c-pend" style="flex:${part(['pending'])}"></div></div><span class="n">${fmt(w.out.summary.billTotal)}</span></div>`); });
+    trendRows.push(`<div class="row" data-week="${i}" style="cursor:pointer${i === S.wi ? ';font-weight:600' : ''}"><span>${esc(w.label)}</span><div class="track" style="width:${(w.out.summary.billTotal / maxT) * 100}%"><div class="c-pass" data-drill="w=${i};st=pass" title="ผ่าน ${fmt(part(['pass', 'pass-note', 'reviewed']))}" style="flex:${part(['pass', 'pass-note', 'reviewed'])}"></div><div class="c-check" data-drill="w=${i};st=check" title="ต้องตรวจ ${fmt(part(['check']))}" style="flex:${part(['check'])}"></div><div class="c-fail" data-drill="w=${i};st=bad" title="ไม่ผ่าน/ไม่มีใบอนุมัติ ${fmt(part(['fail', 'noapproval']))}" style="flex:${part(['fail', 'noapproval'])}"></div><div class="c-pend" data-drill="w=${i};st=pending" title="รอใบอนุมัติ ${fmt(part(['pending']))}" style="flex:${part(['pending'])}"></div></div><span class="n">${fmt(w.out.summary.billTotal)}</span></div>`); });
   return `${!wk().hasZip ? `<div class="banner">งวดนี้ยังไม่ได้รับไฟล์ใบอนุมัติ จึงยังเทียบบิลกับใบอนุมัติไม่ได้ — แสดงยอดวางบิล การตรวจข้อมูลข้ามงวด และบิลที่จับคู่ได้กับใบอนุมัติของงวดอื่น (${s.bills - s.pending} บิล)</div>` : ''}
-  <div class="pills"><span class="pill-h">งวดที่เลือก <b>${esc(wk().label)}</b>${wk().all ? ` (${W.length} งวด ${esc(periodTxt(wk()))})` : ''}</span>${wk().all ? '<span class="pill-h">เลือกงวดด้านบนเพื่อดูแยกงวด และเทียบกับงวดก่อน</span>' : `<span class="pill-h">เทียบกับ <b>${esc(prev()?.label || 'ไม่มีงวดก่อนหน้า')}</b>${ps ? '' : (prev() ? ' (เทียบได้เฉพาะยอดวางบิล)' : '')}</span>`}<span class="pill-h">ใบอนุมัติ <b>${s.quotes}</b> ใบ · ยังไม่วางบิล <b>${s.unused}</b> ใบ</span></div>
-  <div class="kpis">${k.map(([l, v, sub, d, b]) => `<div class="kpi"><div class="l">${esc(l)}</div><div class="v">${esc(v)}</div><div class="s">${esc(sub)}</div><div class="s">${d}</div><div class="bar ${b}"></div></div>`).join('')}</div>
-  <div class="card"><h3>สัดส่วนยอดวางบิลตามผลตรวจ</h3><p class="sub">ความกว้างตามยอดเงิน · จุดผิดปกติ ${nIss(o)} จุด</p>
-    <div class="vbar">${segs.map((x) => `<div class="${ST[x.st][1]}" style="width:${(x.amt / s.billTotal) * 100}%" title="${esc(ST[x.st][0])}">${x.amt / s.billTotal > 0.08 ? fmt(x.amt) : ''}</div>`).join('')}</div>
-    <div class="legend">${segs.map((x) => `<span><i class="${ST[x.st][1]}"></i>${esc(ST[x.st][0])} ${x.n} บิล · ${fmt(x.amt)}</span>`).join('')}</div></div>
+  <div class="pills"><span class="pill-h">งวดที่เลือก <b>${esc(wk().label)}</b>${wk().all ? ` (${W.length} งวด ${esc(periodTxt(wk()))})` : ''}</span>${wk().all ? '<span class="pill-h">เลือกงวดด้านบนเพื่อดูแยกงวด และเทียบกับงวดก่อน</span>' : `<span class="pill-h">เทียบกับ <b>${esc(prev()?.label || 'ไม่มีงวดก่อนหน้า')}</b>${ps ? '' : (prev() ? ' (เทียบได้เฉพาะยอดวางบิล)' : '')}</span>`}<span class="pill-h" data-drill="page=quotes" tabindex="0">ใบอนุมัติ <b>${s.quotes}</b> ใบ ›</span><span class="pill-h" data-drill="page=unused" tabindex="0">ยังไม่วางบิล <b>${s.unused}</b> ใบ ›</span></div>
+  <div class="kpis">${k.map(([l, v, sub, d, b, dr]) => `<div class="kpi" data-drill="${dr}" tabindex="0" title="กดเพื่อดูรายการ"><div class="l">${esc(l)} ›</div><div class="v">${esc(v)}</div><div class="s">${esc(sub)}</div><div class="s">${d}</div><div class="bar ${b}"></div></div>`).join('')}</div>
+  <div class="card"><h3>สัดส่วนยอดวางบิลตามผลตรวจ</h3><p class="sub">ความกว้างตามยอดเงิน · กดแถบหรือป้ายเพื่อดูบิล · <a href="#" data-drill="page=issues">จุดผิดปกติ ${nIss(o)} จุด ›</a></p>
+    <div class="vbar">${segs.map((x) => `<div class="${ST[x.st][1]}" data-drill="st=${x.st === 'pass' ? 'passonly' : x.st}" style="width:${(x.amt / s.billTotal) * 100}%" title="${esc(ST[x.st][0])} ${x.n} บิล · ${fmt(x.amt)} — กดเพื่อดู">${x.amt / s.billTotal > 0.08 ? fmt(x.amt) : ''}</div>`).join('')}</div>
+    <div class="legend">${segs.map((x) => `<span data-drill="st=${x.st === 'pass' ? 'passonly' : x.st}" tabindex="0"><i class="${ST[x.st][1]}"></i>${esc(ST[x.st][0])} ${x.n} บิล · ${fmt(x.amt)}</span>`).join('')}</div></div>
   <div class="grid2">
    <div class="card"><h3>บิลที่ต้องจัดการ</h3><p class="sub">เรียงจากรุนแรงที่สุด กดเพื่อดูรายละเอียด</p>
-    ${bad.length ? `<div class="tbl" style="max-height:none"><table class="stack"><thead><tr><th>สถานะ</th>${wk().all ? '<th>งวด</th>' : ''}<th>ทะเบียน</th><th>เลขที่ใบเสร็จ</th><th class="n">ยอดบิล</th><th>จุดหลัก</th></tr></thead><tbody>${bad.map((r) => { const i = r.issues.find((x) => x.sev === 'error') || r.issues.find((x) => x.sev === 'warn');
+    ${bad.length ? `<div class="tbl" style="max-height:420px"><table class="stack"><thead><tr><th>สถานะ</th>${wk().all ? '<th>งวด</th>' : ''}<th>ทะเบียน</th><th>เลขที่ใบเสร็จ</th><th class="n">ยอดบิล</th><th>จุดหลัก</th></tr></thead><tbody>${bad.map((r) => { const i = r.issues.find((x) => x.sev === 'error') || r.issues.find((x) => x.sev === 'warn');
       return `<tr class="bill" data-goto="${esc(r.receiptNo)}"><td><span class="pill p-${r.status}">${esc(ST[r.status][0])}</span></td>${wk().all ? `<td style="white-space:nowrap">${esc(wkOf(r).label)}</td>` : ''}<td>${esc(r.plate)}</td><td class="mono">${esc(shownNo(r))}</td><td class="n">${fmt(r.total)}</td><td>${esc(i ? i.type : '')}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">ทุกบิลผ่าน</div>'}</div>
-   <div class="card"><h3>แนวโน้มรายงวด</h3><p class="sub">ยอดวางบิลสุทธิแต่ละงวด แยกตามผลตรวจ · กดเพื่อเปิดงวดนั้น</p>
+   <div class="card"><h3>แนวโน้มรายงวด</h3><p class="sub">กดชื่องวดเพื่อเปิดงวดนั้น · กดสีในแถบเพื่อดูบิลกลุ่มนั้น</p>
     <div class="trend">${trendRows.join('')}</div>
-    <div class="legend"><span><i class="c-pass"></i>ผ่าน</span><span><i class="c-check"></i>ต้องตรวจ</span><span><i class="c-fail"></i>ไม่ผ่าน/ไม่มีใบอนุมัติ</span><span><i class="c-pend"></i>รอใบอนุมัติ</span></div></div>
+    <div class="legend"><span data-drill="st=pass"><i class="c-pass"></i>ผ่าน</span><span data-drill="st=check"><i class="c-check"></i>ต้องตรวจ</span><span data-drill="st=bad"><i class="c-fail"></i>ไม่ผ่าน/ไม่มีใบอนุมัติ</span><span data-drill="st=pending"><i class="c-pend"></i>รอใบอนุมัติ</span></div></div>
   </div>
   ${weekTable()}${branchTable(o)}`;
 }
 
 /* lists */
-const statusOk = (r) => S.status === 'all' || (S.status === 'pass' && r.status === 'reviewed') || (S.status === 'verify' && r.status === 'verify') || (S.status === 'pending' && (r.status === 'pending' || r.status === 'void')) || (S.status === 'bad' && (r.status === 'fail' || r.status === 'noapproval')) || (S.status === 'check' && r.status === 'check') || (S.status === 'pass' && r.status.startsWith('pass'));
+const SFX = { all: 'ทั้งหมด', bad: 'ไม่ผ่าน + ไม่มีใบอนุมัติ', check: 'ต้องตรวจ', pass: 'ผ่าน', verify: 'รอยืนยันจากภาพ', pending: 'รอใบอนุมัติ / ยกเลิก', fail: 'ไม่ผ่าน', noapproval: 'ไม่มีใบอนุมัติ', reviewed: 'ผ่าน (ตรวจแล้ว)', 'pass-note': 'ผ่าน มีหมายเหตุ', passonly: 'ผ่าน (ตรงทุกจุด)', void: 'ยกเลิก / ลดหนี้', matched: 'จับคู่ใบอนุมัติได้' };
+const statusOk = (r) => S.status === 'all' || (S.status === 'fail' && r.status === 'fail') || (S.status === 'noapproval' && r.status === 'noapproval') || (S.status === 'reviewed' && r.status === 'reviewed') || (S.status === 'pass-note' && r.status === 'pass-note') || (S.status === 'passonly' && r.status === 'pass') || (S.status === 'void' && r.status === 'void') || (S.status === 'matched' && r.status !== 'pending' && r.status !== 'void') || (S.status === 'pass' && r.status === 'reviewed') || (S.status === 'verify' && r.status === 'verify') || (S.status === 'pending' && (r.status === 'pending' || r.status === 'void')) || (S.status === 'bad' && (r.status === 'fail' || r.status === 'noapproval')) || (S.status === 'check' && r.status === 'check') || (S.status === 'pass' && r.status.startsWith('pass'));
 const norm = (v) => String(v ?? '').toLowerCase().replace(/[\s\-–]/g, '');
 const match = (...v) => !S.q || norm(v.join('|')).includes(norm(S.q));
 function filters(withStatus) {
   const st = [['all', 'ทั้งหมด'], ['bad', 'ไม่ผ่าน + ไม่มีใบอนุมัติ'], ['check', 'ต้องตรวจ'], ['pass', 'ผ่าน']].concat(wk().out.summary.verify ? [['verify', 'รอยืนยันจากภาพ']] : []).concat(wk().out.summary.pending || wk().out.summary.void ? [['pending', 'รอใบอนุมัติ / ยกเลิก']] : []);
-  const act = [S.status !== 'all' && ['status', st.find((x) => x[0] === S.status)[1]], S.q && ['q', `ค้นหา: ${S.q}`], S.unrev && ['unrev', 'ยังไม่ได้ตรวจ']].filter(Boolean);
+  const act = [S.status !== 'all' && ['status', SFX[S.status] || S.status], S.branch && ['branch', `สาขา: ${S.branch}`], S.q && ['q', `ค้นหา: ${S.q}`], S.unrev && ['unrev', 'ยังไม่ได้ตรวจ']].filter(Boolean);
   return `<div class="filters">${withStatus ? st.map(([k, t]) => `<button class="chip" data-st="${k}" aria-pressed="${S.status === k}">${t}</button>`).join('') : ''}
   <input class="search" id="q" type="search" placeholder="ค้นหา ทะเบียน เลขที่บิล ใบเสนอราคา สาขา…" value="${esc(S.q)}">
   ${withStatus ? `<label class="tg"><input type="checkbox" id="showInfo" ${S.showInfo ? 'checked' : ''}> แสดงรายการ 0 บาท</label><label class="tg"><input type="checkbox" id="unrev" ${S.unrev ? 'checked' : ''}> เฉพาะที่ยังไม่ได้ตรวจ</label>` : ''}</div>
   ${act.length ? `<div class="active">${act.map(([k, t]) => `<button data-clear="${k}">${esc(t)} ✕</button>`).join('')}</div>` : ''}`;
 }
 function bills() {
-  const rows = V(wk()).results.filter((r) => statusOk(r) && (!S.unrev || !noteOf(r.receiptNo).reviewed) && match(r.receiptNo, r.plate, r.branch, r.quoteNos, r.issues.map((i) => i.msg + i.line).join(' ')));
+  const rows = V(wk()).results.filter((r) => statusOk(r) && (!S.branch || r.branch === S.branch) && (!S.unrev || !noteOf(r.receiptNo).reviewed) && match(r.receiptNo, r.plate, r.branch, r.quoteNos, r.issues.map((i) => i.msg + i.line).join(' ')));
   const plates = [...new Set(rows.map((r) => r.plate))], A = wk().all;
   const veh = S.q && plates.length === 1 && rows.length ? (() => { const st = (f) => rows.filter(f).length, live = rows.filter((r) => r.status !== 'void');
     return `<div class="card"><h3>ทะเบียน ${esc(plates[0])}</h3><p class="sub">${A ? 'ทุกงวด' : 'งวด ' + esc(wk().label)} · ${live.length} บิล · ยอดรวม ${fmt(live.reduce((a, r) => a + r.total, 0))} บาท · ผ่าน ${st((r) => ['pass', 'pass-note', 'reviewed'].includes(r.status))} · ต้องตรวจ ${st((r) => r.status === 'check')} · ไม่ผ่าน ${st((r) => r.status === 'fail')} · ไม่มีใบอนุมัติ ${st((r) => r.status === 'noapproval')}${A ? '' : ' · <a href="#" data-allq="1">ดูทุกงวด</a>'}</p></div>`; })() : '';
@@ -744,7 +756,7 @@ function detail(r) {
 }
 function issues() {
   const rank = { error: 0, warn: 1, info: 2 };
-  const rows = V(wk()).results.filter((r) => statusOk(r) && (!S.unrev || !noteOf(r.receiptNo).reviewed)).flatMap((r) => r.issues.filter((i) => S.showInfo || i.sev !== 'info').map((i) => ({ r, i })))
+  const rows = V(wk()).results.filter((r) => statusOk(r) && (!S.branch || r.branch === S.branch) && (!S.unrev || !noteOf(r.receiptNo).reviewed)).flatMap((r) => r.issues.filter((i) => S.showInfo || i.sev !== 'info').map((i) => ({ r, i })))
     .filter(({ r, i }) => match(r.receiptNo, r.plate, r.branch, i.type, i.msg, i.line)).sort((a, b) => rank[a.i.sev] - rank[b.i.sev]);
   return filters(true) + (rows.length ? `<div class="tbl"><table class="stack"><thead><tr><th>ระดับ</th><th>ประเภท</th><th>เลขที่ใบเสร็จ</th><th>ทะเบียน</th><th>สาขา</th><th>รายการ</th><th>รายละเอียด</th></tr></thead><tbody>${rows.map(({ r, i }) =>
     `<tr class="bill" data-goto="${esc(r.receiptNo)}"><td><span class="sev s-${i.sev}">${SEV[i.sev]}</span></td><td>${esc(i.type)}</td><td class="mono">${esc(shownNo(r))}</td><td>${esc(r.plate)}</td><td>${esc(r.branch)}</td><td>${esc(i.line)}</td><td>${esc(i.msg)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">ไม่พบจุดผิดปกติตามตัวกรองนี้</div>');
@@ -773,11 +785,10 @@ function render() {
 }
 $('#page').addEventListener('click', (e) => {
   const st = e.target.closest('[data-st]'); if (st) { S.status = st.dataset.st; render(); return; }
-  const cl = e.target.closest('[data-clear]'); if (cl) { const k = cl.dataset.clear; if (k === 'status') S.status = 'all'; if (k === 'q') { S.q = ''; $('#plateQ').value = ''; } if (k === 'unrev') S.unrev = false; render(); return; }
+  const cl = e.target.closest('[data-clear]'); if (cl) { const k = cl.dataset.clear; if (k === 'status') S.status = 'all'; if (k === 'q') { S.q = ''; $('#plateQ').value = ''; } if (k === 'branch') S.branch = ''; if (k === 'unrev') S.unrev = false; render(); return; }
   const z = e.target.closest('[data-zoom]'); if (z) { const [rec, i] = z.dataset.zoom.split('|'); const r = V(wk()).results.find((x) => x.receiptNo === rec); zoom(r.quotes.flatMap((q) => window.SCANS[q.id] || [])[+i]); return; }
   const zq = e.target.closest('[data-zoomq]'); if (zq) { zoom(...(window.SCANS[zq.dataset.zoomq] || [])); return; }
   if (e.target.closest('[data-allq]')) { e.preventDefault(); S.wi = -1; render(); return; }
-  const br = e.target.closest('[data-branch]'); if (br) { S.page = 'bills'; S.status = 'all'; S.q = br.dataset.branch; render(); scrollTo(0, 0); return; }
   const g = e.target.closest('[data-goto]'); if (g) { const gr = V(wk()).results.find((x) => x.receiptNo === g.dataset.goto); S.page = 'bills'; S.status = 'all'; S.q = gr?.noReceipt ? gr.plate : g.dataset.goto; S.open.add(g.dataset.goto); render(); scrollTo(0, 0); return; }
   if (e.target.closest('input,textarea,button,a')) return;
   const tr = e.target.closest('[data-open]'); if (tr) { const k = tr.dataset.open; S.open.has(k) ? S.open.delete(k) : S.open.add(k); render(); }
