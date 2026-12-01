@@ -700,6 +700,7 @@ function overview() {
   <div class="card"><h3>สัดส่วนยอดวางบิลตามผลตรวจ</h3><p class="sub">ความกว้างตามยอดเงิน · กดแถบหรือป้ายเพื่อดูบิล · <a href="#" data-drill="page=issues">จุดผิดปกติ ${nIss(o)} จุด ›</a></p>
     <div class="vbar">${segs.map((x) => `<div class="${ST[x.st][1]}" data-drill="st=${x.st === 'pass' ? 'passonly' : x.st}" style="width:${(x.amt / s.billTotal) * 100}%" title="${esc(ST[x.st][0])} ${x.n} บิล · ${fmt(x.amt)} — กดเพื่อดู">${x.amt / s.billTotal > 0.08 ? fmt(x.amt) : ''}</div>`).join('')}</div>
     <div class="legend">${segs.map((x) => `<span data-drill="st=${x.st === 'pass' ? 'passonly' : x.st}" tabindex="0"><i class="${ST[x.st][1]}"></i>${esc(ST[x.st][0])} ${x.n} บิล · ${fmt(x.amt)}</span>`).join('')}</div></div>
+  ${bulkBar()}
   <div class="grid2">
    <div class="card"><h3>บิลที่ต้องจัดการ</h3><p class="sub">เรียงจากรุนแรงที่สุด กดเพื่อดูรายละเอียด</p>
     ${bad.length ? `<div class="tbl" style="max-height:420px"><table class="stack"><thead><tr><th>สถานะ</th>${wk().all ? '<th>งวด</th>' : ''}<th>ทะเบียน</th><th>เลขที่ใบเสร็จ</th><th class="n">ยอดบิล</th><th>จุดหลัก</th></tr></thead><tbody>${bad.map((r) => { const i = r.issues.find((x) => x.sev === 'error') || r.issues.find((x) => x.sev === 'warn');
@@ -712,8 +713,8 @@ function overview() {
 }
 
 /* lists */
-const SFX = { all: 'ทั้งหมด', bad: 'ไม่ผ่าน + ไม่มีใบอนุมัติ', check: 'ต้องตรวจ', pass: 'ผ่าน', verify: 'รอยืนยันจากภาพ', pending: 'รอใบอนุมัติ / ยกเลิก', fail: 'ไม่ผ่าน', noapproval: 'ไม่มีใบอนุมัติ', reviewed: 'ผ่าน (ตรวจแล้ว)', 'pass-note': 'ผ่าน มีหมายเหตุ', passonly: 'ผ่าน (ตรงทุกจุด)', void: 'ยกเลิก / ลดหนี้', matched: 'จับคู่ใบอนุมัติได้' };
-const statusOk = (r) => S.status === 'all' || (S.status === 'fail' && r.status === 'fail') || (S.status === 'noapproval' && r.status === 'noapproval') || (S.status === 'reviewed' && r.status === 'reviewed') || (S.status === 'pass-note' && r.status === 'pass-note') || (S.status === 'passonly' && r.status === 'pass') || (S.status === 'void' && r.status === 'void') || (S.status === 'matched' && r.status !== 'pending' && r.status !== 'void') || (S.status === 'pass' && r.status === 'reviewed') || (S.status === 'verify' && r.status === 'verify') || (S.status === 'pending' && (r.status === 'pending' || r.status === 'void')) || (S.status === 'bad' && (r.status === 'fail' || r.status === 'noapproval')) || (S.status === 'check' && r.status === 'check') || (S.status === 'pass' && r.status.startsWith('pass'));
+const SFX = { all: 'ทั้งหมด', bad: 'ไม่ผ่าน + ไม่มีใบอนุมัติ', check: 'ต้องตรวจ', pass: 'ผ่าน', verify: 'รอยืนยันจากภาพ', pending: 'รอใบอนุมัติ / ยกเลิก', fail: 'ไม่ผ่าน', noapproval: 'ไม่มีใบอนุมัติ', reviewed: 'ผ่าน (ตรวจแล้ว)', 'pass-note': 'ผ่าน มีหมายเหตุ', passonly: 'ผ่าน (ตรงทุกจุด)', void: 'ยกเลิก / ลดหนี้', matched: 'จับคู่ใบอนุมัติได้', zerocheck: 'ต้องตรวจ · ยอดตรง (ส่วนต่าง 0)' };
+const statusOk = (r) => S.status === 'all' || (S.status === 'zerocheck' && zeroDiff(r)) || (S.status === 'fail' && r.status === 'fail') || (S.status === 'noapproval' && r.status === 'noapproval') || (S.status === 'reviewed' && r.status === 'reviewed') || (S.status === 'pass-note' && r.status === 'pass-note') || (S.status === 'passonly' && r.status === 'pass') || (S.status === 'void' && r.status === 'void') || (S.status === 'matched' && r.status !== 'pending' && r.status !== 'void') || (S.status === 'pass' && r.status === 'reviewed') || (S.status === 'verify' && r.status === 'verify') || (S.status === 'pending' && (r.status === 'pending' || r.status === 'void')) || (S.status === 'bad' && (r.status === 'fail' || r.status === 'noapproval')) || (S.status === 'check' && r.status === 'check') || (S.status === 'pass' && r.status.startsWith('pass'));
 const norm = (v) => String(v ?? '').toLowerCase().replace(/[\s\-–]/g, '');
 const match = (...v) => !S.q || norm(v.join('|')).includes(norm(S.q));
 function filters(withStatus) {
@@ -729,7 +730,7 @@ function bills() {
   const plates = [...new Set(rows.map((r) => r.plate))], A = wk().all;
   const veh = S.q && plates.length === 1 && rows.length ? (() => { const st = (f) => rows.filter(f).length, live = rows.filter((r) => r.status !== 'void');
     return `<div class="card"><h3>ทะเบียน ${esc(plates[0])}</h3><p class="sub">${A ? 'ทุกงวด' : 'งวด ' + esc(wk().label)} · ${live.length} บิล · ยอดรวม ${fmt(live.reduce((a, r) => a + r.total, 0))} บาท · ผ่าน ${st((r) => ['pass', 'pass-note', 'reviewed'].includes(r.status))} · ต้องตรวจ ${st((r) => r.status === 'check')} · ไม่ผ่าน ${st((r) => r.status === 'fail')} · ไม่มีใบอนุมัติ ${st((r) => r.status === 'noapproval')}${A ? '' : ' · <a href="#" data-allq="1">ดูทุกงวด</a>'}</p></div>`; })() : '';
-  return filters(true) + veh + (rows.length ? `<div class="tbl"><table class="stack"><thead><tr><th>สถานะ</th>${A ? '<th>งวด</th>' : ''}<th>เลขที่ใบเสร็จ</th><th>วันที่</th><th>ทะเบียน</th><th>สาขา</th><th class="n">ยอดบิล</th><th>ใบเสนอราคา</th><th class="n">ยอดอนุมัติ</th><th class="n">ส่วนต่าง</th><th>จุด</th><th>ส่ง บี-ควิก</th><th>ตรวจแล้ว</th><th>หมายเหตุ</th></tr></thead><tbody>${rows.map(billRow).join('')}</tbody></table></div>` : '<div class="empty">ไม่มีบิลตามตัวกรองนี้</div>');
+  return filters(true) + bulkBar() + veh + (rows.length ? `<div class="tbl"><table class="stack"><thead><tr><th>สถานะ</th>${A ? '<th>งวด</th>' : ''}<th>เลขที่ใบเสร็จ</th><th>วันที่</th><th>ทะเบียน</th><th>สาขา</th><th class="n">ยอดบิล</th><th>ใบเสนอราคา</th><th class="n">ยอดอนุมัติ</th><th class="n">ส่วนต่าง</th><th>จุด</th><th>ส่ง บี-ควิก</th><th>ตรวจแล้ว</th><th>หมายเหตุ</th></tr></thead><tbody>${rows.map(billRow).join('')}</tbody></table></div>` : '<div class="empty">ไม่มีบิลตามตัวกรองนี้</div>');
 }
 function billRow(r) {
   const n = noteOf(r.receiptNo), d = BC.r2(r.total - r.quoteTotal), iss = r.issues.filter((i) => S.showInfo || i.sev !== 'info'), open = S.open.has(r.receiptNo);
@@ -754,11 +755,28 @@ function detail(r) {
   ${r.quotes.length ? `<p class="sub" style="margin-top:8px">ใบอนุมัติ: ${r.quotes.map((q) => `${esc(q.quoteNo)} (${q.ocr && !q.eyeVerified ? 'อ่านด้วย OCR' : 'ตรวจด้วยตาแล้ว'}) · ${esc(q.file)}`).join(' / ')}</p>` : ''}
   ${imgs.length ? `<h4>สแกนใบอนุมัติ ${esc(r.quoteNos)}</h4><div class="scans">${imgs.map((u, i) => `<img src="${u}" alt="สแกนใบอนุมัติ" data-zoom="${esc(r.receiptNo)}|${i}">`).join('')}</div>` : ''}</div>`;
 }
+/* bulk review: "ต้องตรวจ" bills whose amount equals the approval (difference 0) — e.g. mileage or code notes only */
+const zeroDiff = (r) => r.status === 'check' && r.quotes.length && Math.abs(r.total - r.quoteTotal) < 0.01;
+const BULK = { arm: false };
+function bulkBar() {
+  const res = V(wk()).results, z = res.filter(zeroDiff), done = res.filter((r) => r.status === 'reviewed' && noteOf(r.receiptNo).bulk);
+  if (!z.length && !done.length) return '';
+  const types = {}; z.forEach((r) => [...new Set(r.issues.filter((i) => i.sev !== 'info').map((i) => i.type))].forEach((t) => (types[t] = (types[t] || 0) + 1)));
+  return `<div class="card" style="border-top-color:var(--gold)"><h3>ต้องตรวจ แต่ยอดเงินตรงกัน (ส่วนต่าง 0 บาท)</h3>
+   <p class="sub">${z.length ? `${z.length} บิล · ${fmt(z.reduce((a, r) => a + r.total, 0))} บาท · ${Object.entries(types).sort((a, b) => b[1] - a[1]).map(([t, n]) => `${esc(t)} ${n}`).join(' · ')} · <a href="#" data-drill="st=zerocheck">ดูรายการ ›</a>` : 'ทำเครื่องหมายครบแล้ว'}${done.length ? ` · ทำรวมไปแล้ว ${done.length} บิล` : ''}</p>
+   <div class="filters">${z.length ? (BULK.arm ? `<button class="btn gold" data-bulk="go">ยืนยัน: ตรวจแล้ว ${z.length} บิล</button><button class="btn" data-bulk="cancel">ยกเลิก</button>` : `<button class="btn gold" data-bulk="arm">ตรวจแล้วทั้งกลุ่ม (${z.length} บิล)</button>`) : ''}${done.length ? `<button class="btn" data-bulk="undo">เลิกทำที่ทำรวม (${done.length} บิล)</button>` : ''}
+   <span class="sub" style="margin:0">ไม่รวมบิลไม่ผ่านและไม่มีใบอนุมัติ · ${esc(wk().label)}</span></div></div>`;
+}
+$('#page').addEventListener('click', (e) => { const b = e.target.closest('[data-bulk]'); if (!b) return; const k = b.dataset.bulk, res = V(wk()).results;
+  if (k === 'arm') BULK.arm = true; if (k === 'cancel') BULK.arm = false;
+  if (k === 'go') { const z = res.filter(zeroDiff); z.forEach((r) => saveNote(r.receiptNo, { reviewed: true, bulk: true })); BULK.arm = false; toast(`ตรวจแล้ว ${z.length} บิล — เปลี่ยนเป็น ผ่าน (ตรวจแล้ว)`); }
+  if (k === 'undo') { const d = res.filter((r) => r.status === 'reviewed' && noteOf(r.receiptNo).bulk); d.forEach((r) => saveNote(r.receiptNo, { reviewed: false, bulk: false })); toast(`เลิกทำ ${d.length} บิล — กลับเป็น ต้องตรวจ`); }
+  render(); bqCount(); });
 function issues() {
   const rank = { error: 0, warn: 1, info: 2 };
   const rows = V(wk()).results.filter((r) => statusOk(r) && (!S.branch || r.branch === S.branch) && (!S.unrev || !noteOf(r.receiptNo).reviewed)).flatMap((r) => r.issues.filter((i) => S.showInfo || i.sev !== 'info').map((i) => ({ r, i })))
     .filter(({ r, i }) => match(r.receiptNo, r.plate, r.branch, i.type, i.msg, i.line)).sort((a, b) => rank[a.i.sev] - rank[b.i.sev]);
-  return filters(true) + (rows.length ? `<div class="tbl"><table class="stack"><thead><tr><th>ระดับ</th><th>ประเภท</th><th>เลขที่ใบเสร็จ</th><th>ทะเบียน</th><th>สาขา</th><th>รายการ</th><th>รายละเอียด</th></tr></thead><tbody>${rows.map(({ r, i }) =>
+  return filters(true) + bulkBar() + (rows.length ? `<div class="tbl"><table class="stack"><thead><tr><th>ระดับ</th><th>ประเภท</th><th>เลขที่ใบเสร็จ</th><th>ทะเบียน</th><th>สาขา</th><th>รายการ</th><th>รายละเอียด</th></tr></thead><tbody>${rows.map(({ r, i }) =>
     `<tr class="bill" data-goto="${esc(r.receiptNo)}"><td><span class="sev s-${i.sev}">${SEV[i.sev]}</span></td><td>${esc(i.type)}</td><td class="mono">${esc(shownNo(r))}</td><td>${esc(r.plate)}</td><td>${esc(r.branch)}</td><td>${esc(i.line)}</td><td>${esc(i.msg)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">ไม่พบจุดผิดปกติตามตัวกรองนี้</div>');
 }
 function unused() {
@@ -795,7 +813,7 @@ $('#page').addEventListener('click', (e) => {
 });
 let nt = {};
 $('#page').addEventListener('input', (e) => { const t = e.target.closest('[data-note]'); if (!t) return; const k = t.dataset.note; clearTimeout(nt[k]); nt[k] = setTimeout(() => saveNote(k, { note: t.value }), 500); });
-$('#page').addEventListener('change', (e) => { const q = e.target.closest('[data-bq]'); if (q) { saveNote(q.dataset.bq, { sendBQ: q.checked }); bqCount(); toast(q.checked ? 'เพิ่มในรายการส่ง บี-ควิก' : 'เอาออกจากรายการส่ง บี-ควิก'); return; } const c = e.target.closest('[data-rev]'); if (c) { saveNote(c.dataset.rev, { reviewed: c.checked }); toast(c.checked ? 'ตรวจแล้ว — เปลี่ยนเป็น ผ่าน' : 'ยกเลิก — กลับเป็นผลตรวจเดิม'); render(); bqCount(); } });
+$('#page').addEventListener('change', (e) => { const q = e.target.closest('[data-bq]'); if (q) { saveNote(q.dataset.bq, { sendBQ: q.checked }); bqCount(); toast(q.checked ? 'เพิ่มในรายการส่ง บี-ควิก' : 'เอาออกจากรายการส่ง บี-ควิก'); return; } const c = e.target.closest('[data-rev]'); if (c) { saveNote(c.dataset.rev, { reviewed: c.checked, bulk: false }); toast(c.checked ? 'ตรวจแล้ว — เปลี่ยนเป็น ผ่าน' : 'ยกเลิก — กลับเป็นผลตรวจเดิม'); render(); bqCount(); } });
 function zoom(...urls) { const m = $('#modal'); m.innerHTML = `<div style="display:grid;gap:10px;justify-items:center">${urls.map((u) => `<img src="${u}" alt="สแกน">`).join('')}<button class="btn gold">ปิด</button></div>`; m.classList.add('on'); }
 $('#modal').onclick = (e) => { if (e.target.id === 'modal' || e.target.closest('button')) $('#modal').classList.remove('on'); };
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('#modal').classList.remove('on'); });
