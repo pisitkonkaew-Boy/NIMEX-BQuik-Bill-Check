@@ -890,13 +890,14 @@ document.addEventListener('click', (e) => { const b = e.target.closest('[data-pd
 
 /* ---------- approval levels: 1 unit = same plate + same quotation date (amounts of its quotations added) ---------- */
 const LV = [
-  { k: 1, t: 'ระดับ 1 · อนุมัติเองได้', who: '', lo: 0, hi: 10000, range: '1 – 10,000 บาท', bar: 'b-blue', c: '#1d5fd1' },
-  { k: 2, t: 'ระดับ 2 · ขออนุมัติ ผช.ผอ.', who: 'ผู้ช่วยผู้อำนวยการ', lo: 10000, hi: 20000, range: '10,001 – 20,000 บาท', bar: 'b-gold', c: '#c9a227' },
-  { k: 3, t: 'ระดับ 3 · ขออนุมัติ ผอ.', who: 'ผู้อำนวยการ', lo: 20000, hi: 50000, range: '20,001 – 50,000 บาท', bar: 'b-red', c: '#c62828' },
-  { k: 4, t: 'เกิน 50,000 บาท', who: 'ยังไม่ได้กำหนดผู้อนุมัติ', lo: 50000, hi: Infinity, range: 'มากกว่า 50,000 บาท', bar: 'b-red2', c: '#8a1616' }];
+  { k: 1, t: 'ช่วงค่าใช้จ่าย 1 – 10,000 บาท', act: 'อนุมัติเองได้', short: '1 – 10,000', who: '', lo: 0, hi: 10000, range: '1 – 10,000 บาท', bar: 'b-blue', c: '#1d5fd1' },
+  { k: 2, t: 'ช่วงค่าใช้จ่าย 10,001 – 20,000 บาท', act: 'ขออนุมัติ ผช.ผอ.', short: '10,001 – 20,000', who: 'ผู้ช่วยผู้อำนวยการ', lo: 10000, hi: 20000, range: '10,001 – 20,000 บาท', bar: 'b-gold', c: '#c9a227' },
+  { k: 3, t: 'ช่วงค่าใช้จ่าย 20,001 – 50,000 บาท', act: 'ขออนุมัติ ผอ.', short: '20,001 – 50,000', who: 'ผู้อำนวยการ', lo: 20000, hi: 50000, range: '20,001 – 50,000 บาท', bar: 'b-red', c: '#c62828' },
+  { k: 4, t: 'ช่วงค่าใช้จ่าย เกิน 50,000 บาท', act: 'ยังไม่ได้กำหนดผู้อนุมัติ', short: 'เกิน 50,000', who: 'ผู้มีอำนาจอนุมัติ', lo: 50000, hi: Infinity, range: 'มากกว่า 50,000 บาท', bar: 'b-red2', c: '#8a1616' }];
+const lvName = (l) => `${l.t} · ${l.act}`;
 const lvOf = (t) => LV.find((l) => t > l.lo && t <= l.hi) || LV[0];
 const thai = (s) => String(s || '').replace(/(?<=[฀-๿]) (?=[฀-๿])/g, '').replace(/\s+/g, ' ').trim();
-const AP = { l1: false, hide: false, mode: 'week', month: '' };
+const AP = { l1: false, hide: false, mode: 'week', month: '', sel: { 1: false, 2: true, 3: true, 4: true } };
 const TMON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const mKey = (d) => { const [, mm, yy] = String(d || '').slice(0, 10).split('/'); return yy && mm ? `${yy}-${mm}` : ''; };
 const monLabel = (k) => `${TMON[+k.slice(5) - 1]} ${k.slice(0, 4)}`;
@@ -943,12 +944,12 @@ function plateSVG(secs, per) {
   const Wd = 1240, X = (x, y, t, sz, wt, fill, anc = 'start') => `<text x="${x}" y="${y}" font-size="${sz}" font-weight="${wt}" fill="${fill}" text-anchor="${anc}">${esc(t)}</text>`;
   const n = secs.reduce((a, s) => a + s.us.length, 0), tot = secs.reduce((a, s) => a + s.us.reduce((b, u) => b + u.total, 0), 0), one = secs.length === 1;
   let y = 0, g = `<rect width="${Wd}" height="128" fill="#0b2545"/><rect x="40" y="34" width="132" height="56" rx="11" fill="#fff"/>${X(106, 72, 'NIMEX', 29, 600, '#0b2545', 'middle')}`;
-  g += X(196, 66, one ? `สรุปรายการขออนุมัติค่าซ่อม · ${secs[0].lv.t.split(' · ')[0]}${secs[0].lv.who && secs[0].lv.k > 1 ? ` (${secs[0].lv.who})` : ''}` : 'สรุปรายการซ่อมแยกระดับอนุมัติ', 28, 600, '#fff');
-  g += X(196, 100, `${per} · ${one ? secs[0].lv.range + ' · ' : ''}${n} คัน · รวม ${fmt(tot)} บาท`, 19, 400, '#e6c45a');
+  g += X(196, 66, one ? `สรุปรายการซ่อม · ${secs[0].lv.t}` : 'สรุปรายการซ่อม แยกตามช่วงค่าใช้จ่าย', 28, 600, '#fff');
+  g += X(196, 100, `${per} · ${one ? secs[0].lv.act + ' · ' : ''}${n} คัน · รวม ${fmt(tot)} บาท`, 19, 400, '#e6c45a');
   y = 150;
   const cols = [40, 92, 236, 372, Wd - 40]; // #, plate, date, groups, amount(right)
   secs.forEach((s) => {
-    if (!one) { g += `<rect x="40" y="${y}" width="${Wd - 80}" height="40" rx="8" fill="${s.lv.c}" fill-opacity=".12"/><rect x="40" y="${y}" width="6" height="40" fill="${s.lv.c}"/>` + X(58, y + 27, `${s.lv.t}  (${s.lv.range})`, 19, 600, '#0b2545') + X(Wd - 52, y + 27, `${s.us.length} คัน · ${fmt(s.us.reduce((b, u) => b + u.total, 0))} บาท`, 18, 600, '#0b2545', 'end'); y += 50; }
+    if (!one) { g += `<rect x="40" y="${y}" width="${Wd - 80}" height="40" rx="8" fill="${s.lv.c}" fill-opacity=".12"/><rect x="40" y="${y}" width="6" height="40" fill="${s.lv.c}"/>` + X(58, y + 27, lvName(s.lv), 19, 600, '#0b2545') + X(Wd - 52, y + 27, `${s.us.length} คัน · ${fmt(s.us.reduce((b, u) => b + u.total, 0))} บาท`, 18, 600, '#0b2545', 'end'); y += 50; }
     g += `<rect x="40" y="${y}" width="${Wd - 80}" height="38" fill="#13315c"/>` + X(cols[0] + 14, y + 25, '#', 16, 600, '#fff') + X(cols[1], y + 25, 'ทะเบียน', 16, 600, '#fff') + X(cols[2], y + 25, 'วันที่', 16, 600, '#fff') + X(cols[3], y + 25, 'กลุ่มงานซ่อม', 16, 600, '#fff') + X(cols[4] - 14, y + 25, 'ยอด (บาท)', 16, 600, '#fff', 'end'); y += 38;
     s.us.forEach((u, i) => { const gl = groupsOf(u).join(' · ');
       g += `<rect x="40" y="${y}" width="${Wd - 80}" height="42" fill="${i % 2 ? '#f3f6fb' : '#fff'}"/>` + X(cols[0] + 14, y + 28, i + 1, 17, 400, '#5d6b82') + X(cols[1], y + 28, u.plate, 18, 600, '#0b2545') + X(cols[2], y + 28, u.date, 17, 400, '#14213d') + X(cols[3], y + 28, cut(gl, 95), 17, 400, '#14213d') + X(cols[4] - 14, y + 28, fmt(u.total), 18, 600, '#0b2545', 'end'); y += 42; });
@@ -960,7 +961,7 @@ function plateSVG(secs, per) {
   return { svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${Wd} ${y}" width="${Wd}" height="${y}" font-family="Prompt, sans-serif"><defs><style>${fontCss()}</style></defs><rect width="${Wd}" height="${y}" fill="#ffffff"/>${g}</svg>`, h: y, w: Wd };
 }
 async function platePng(secs) { const C = curP(), r = plateSVG(secs.filter((s) => s.us.length), C.p.per); if (!r.h) return;
-  dl(await svgPng(r.svg, r.w, r.h, 2), `NIMEX-Approval-Plates-${secs.length === 1 ? 'L' + secs[0].lv.k : 'All'}-${AP.mode === 'month' ? 'M' : ''}${C.p.tag}.png`); toast('ได้ภาพ PNG แล้ว'); }
+  dl(await svgPng(r.svg, r.w, r.h, 2), `NIMEX-Approval-Plates-L${secs.filter((x) => x.us.length).map((x) => x.lv.k).join('-')}-${AP.mode === 'month' ? 'M' : ''}${C.p.tag}.png`); toast('ได้ภาพ PNG แล้ว'); }
 const perTxt = (w) => (w.all ? `ช่วง ${periodTxt(w)}` : `งวด ${w.label} ${w.out.meta.from.getFullYear()}`);
 function mailFor(lv, us) {
   const tot = BC.r2(us.reduce((a, u) => a + u.total, 0)), per = curP().p.per;
@@ -985,33 +986,52 @@ function reportCard() {
   const catNames = [...CATS.map((c) => c[0]), 'อื่น ๆ', 'ส่วนลด'].filter((c) => reps.some((r) => r.cat[c]));
   const mx = Math.max(...reps.map((r) => r.tot));
   return `<div class="card" id="rep"><h3>สรุปการซ่อมเทียบราย${U}</h3><p class="sub">จากใบเสนอราคาที่อนุมัติ (นับ 1 คัน ต่อทะเบียน + วันที่) · ไม่มีผลการตรวจบิล · ${AP.mode === 'month' ? `แบ่งเดือนตามวันที่ใบเสนอราคา · * = ${esc(MONTHS().filter(monNote).map((k) => `${monLabel(k)} ${monNote(k)}`).join(', '))} · ` : ''}${pv ? `${U} <b>${esc(cur.w.label)}</b> เทียบ <b>${esc(pv.w.label)}</b>` : ''}</p>
-   <div class="kpis" style="margin-top:10px">${[['จำนวนคัน', cur.n, pv?.n, false], ['ยอดซ่อมรวม', fmt(cur.tot), pv?.tot, true, cur.tot], ['เฉลี่ยต่อคัน', fmt(cur.avg), pv?.avg, true, cur.avg], ['ระดับ 2 (ผช.ผอ.)', `${cur.lv[1].n} คัน`, pv?.lv[1].n, false, cur.lv[1].n], ['ระดับ 3 (ผอ.)', `${cur.lv[2].n} คัน`, pv?.lv[2].n, false, cur.lv[2].n]].map(([l, v, p, m, raw]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${pv ? `${dd(raw ?? cur.n, p, m)} จาก${U}ก่อน` : `ไม่มี${U}ก่อนหน้า`}</div><div class="bar b-grey"></div></div>`).join('')}</div>
-   <div class="grid2"><div><h4 style="margin:6px 0">ยอดซ่อมราย${U} แยกระดับอนุมัติ</h4><div class="trend">${reps.map((r, i) => `<div class="row" ${i === sel ? 'style="font-weight:600"' : ''}><span>${esc(r.w.label)}</span><div class="track" style="width:${(r.tot / mx) * 100}%">${r.lv.map((x, j) => `<div style="flex:${x.amt};background:${LV[j].c}" title="${LV[j].t} ${x.n} คัน ${fmt(x.amt)}"></div>`).join('')}</div><span class="n">${fmt(r.tot)}</span></div>`).join('')}</div>
-     <div class="legend">${LV.filter((l, j) => reps.some((r) => r.lv[j].n)).map((l) => `<span><i style="background:${l.c}"></i>${esc(l.t.replace(' · ', ' '))}</span>`).join('')}</div></div>
+   <div class="kpis" style="margin-top:10px">${[['จำนวนคัน', cur.n, pv?.n, false], ['ยอดซ่อมรวม', fmt(cur.tot), pv?.tot, true, cur.tot], ['เฉลี่ยต่อคัน', fmt(cur.avg), pv?.avg, true, cur.avg], ['10,001 – 20,000 (ผช.ผอ.)', `${cur.lv[1].n} คัน`, pv?.lv[1].n, false, cur.lv[1].n], ['20,001 – 50,000 (ผอ.)', `${cur.lv[2].n} คัน`, pv?.lv[2].n, false, cur.lv[2].n]].map(([l, v, p, m, raw]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${pv ? `${dd(raw ?? cur.n, p, m)} จาก${U}ก่อน` : `ไม่มี${U}ก่อนหน้า`}</div><div class="bar b-grey"></div></div>`).join('')}</div>
+   <div class="grid2"><div><h4 style="margin:6px 0">ยอดซ่อมราย${U} แยกตามช่วงค่าใช้จ่าย</h4><div class="trend">${reps.map((r, i) => `<div class="row" ${i === sel ? 'style="font-weight:600"' : ''}><span>${esc(r.w.label)}</span><div class="track" style="width:${(r.tot / mx) * 100}%">${r.lv.map((x, j) => `<div style="flex:${x.amt};background:${LV[j].c}" title="${LV[j].short} ${x.n} คัน ${fmt(x.amt)}"></div>`).join('')}</div><span class="n">${fmt(r.tot)}</span></div>`).join('')}</div>
+     <div class="legend">${LV.filter((l, j) => reps.some((r) => r.lv[j].n)).map((l) => `<span><i style="background:${l.c}"></i>${esc(l.short)}</span>`).join('')}</div></div>
     <div><h4 style="margin:6px 0">ยอดซ่อมตามหมวด ${U} ${esc(cur.w.label)}</h4><div class="tbl" style="max-height:none"><table class="stack"><thead><tr><th>หมวด</th><th class="n">${esc(cur.w.label)}</th><th class="n">${pv ? esc(pv.w.label) : U + 'ก่อน'}</th><th class="n">ผลต่าง</th></tr></thead><tbody>
      ${catNames.filter((c) => (cur.cat[c] || 0) || (pv?.cat[c] || 0)).sort((a, b) => (cur.cat[b] || 0) - (cur.cat[a] || 0)).map((c) => `<tr><td>${esc(c)}</td><td class="n">${fmt(cur.cat[c] || 0)}</td><td class="n">${pv ? fmt(pv.cat[c] || 0) : '—'}</td><td class="n">${pv ? dd(cur.cat[c] || 0, pv.cat[c] || 0, true) : ''}</td></tr>`).join('')}</tbody></table></div></div></div>
-   <h4 style="margin:16px 0 6px">ตารางเทียบทุก${U}</h4><div class="tbl" style="max-height:none"><table class="stack"><thead><tr><th>${U}</th><th class="n">คัน</th><th class="n">ยอดซ่อมรวม</th><th class="n">เฉลี่ย/คัน</th>${LV.slice(0, 3).map((l) => `<th class="n">${esc(l.t.split(' · ')[0])} (คัน / บาท)</th>`).join('')}${reps.some((r) => r.lv[3].n) ? '<th class="n">เกิน 50,000</th>' : ''}<th class="n">เทียบ${U}ก่อน</th></tr></thead><tbody>
+   <h4 style="margin:16px 0 6px">ตารางเทียบทุก${U}</h4><div class="tbl" style="max-height:none"><table class="stack"><thead><tr><th>${U}</th><th class="n">คัน</th><th class="n">ยอดซ่อมรวม</th><th class="n">เฉลี่ย/คัน</th>${LV.slice(0, 3).map((l) => `<th class="n">${esc(l.short)} (คัน / บาท)</th>`).join('')}${reps.some((r) => r.lv[3].n) ? '<th class="n">เกิน 50,000</th>' : ''}<th class="n">เทียบ${U}ก่อน</th></tr></thead><tbody>
     ${reps.map((r, i) => `<tr ${i === sel ? 'style="font-weight:600"' : ''}><td>${esc(r.w.label)}</td><td class="n">${r.n}</td><td class="n">${fmt(r.tot)}</td><td class="n">${fmt(r.avg)}</td>${r.lv.slice(0, 3).map((x) => `<td class="n">${x.n} / ${fmt(x.amt)}</td>`).join('')}${reps.some((q) => q.lv[3].n) ? `<td class="n">${r.lv[3].n} / ${fmt(r.lv[3].amt)}</td>` : ''}<td class="n">${i ? dd(r.tot, reps[i - 1].tot, true) : ''}</td></tr>`).join('')}</tbody></table></div>
    <div class="filters" style="margin-top:12px"><button class="btn gold" data-rep="copy">คัดลอกรายงาน${U} ${esc(cur.w.label)}</button><button class="btn" data-rep="xls">Excel รายงานทุก${U}</button></div></div>`;
 }
 function repText() {
   const C = curP(), reps = C.ps.map(weekRep), sel = C.i, c = reps[sel], p = reps[sel - 1], U = UN(), dt = (a, b, m) => (b == null ? '' : ` (${a - b > 0 ? '▲' : a - b < 0 ? '▼' : '='} ${m ? fmt(Math.abs(BC.r2(a - b))) : Math.abs(a - b)} จาก${U}ก่อน)`);
-  const L = [`📊 สรุปการซ่อมบำรุงรถ (บี-ควิก) ${c.w.per}${AP.mode === 'month' && monNote(c.w.id) ? ` (${monNote(c.w.id)})` : ''}`, '', `🚚 จำนวน ${c.n} คัน${dt(c.n, p?.n)}`, `💰 ยอดซ่อมรวม ${fmt(c.tot)} บาท${dt(c.tot, p?.tot, true)}`, `📈 เฉลี่ยต่อคัน ${fmt(c.avg)} บาท${dt(c.avg, p?.avg, true)}`, '', '🔖 แยกระดับอนุมัติ'];
-  LV.forEach((l, j) => { if (c.lv[j].n || j < 3) L.push(`• ${l.t.replace(' · ', ' ')} (${l.range}): ${c.lv[j].n} คัน ${fmt(c.lv[j].amt)} บาท`); });
+  const L = [`📊 สรุปการซ่อมบำรุงรถ (บี-ควิก) ${c.w.per}${AP.mode === 'month' && monNote(c.w.id) ? ` (${monNote(c.w.id)})` : ''}`, '', `🚚 จำนวน ${c.n} คัน${dt(c.n, p?.n)}`, `💰 ยอดซ่อมรวม ${fmt(c.tot)} บาท${dt(c.tot, p?.tot, true)}`, `📈 เฉลี่ยต่อคัน ${fmt(c.avg)} บาท${dt(c.avg, p?.avg, true)}`, '', '🔖 แยกตามช่วงค่าใช้จ่าย'];
+  LV.forEach((l, j) => { if (c.lv[j].n || j < 3) L.push(`• ${l.t} (${l.act}): ${c.lv[j].n} คัน ${fmt(c.lv[j].amt)} บาท`); });
   L.push('', '🔧 ยอดซ่อมตามหมวด'); Object.entries(c.cat).sort((a, b) => b[1] - a[1]).forEach(([k, v]) => L.push(`• ${k}: ${fmt(v)} บาท${p ? dt(v, p.cat[k] || 0, true) : ''}`));
   if (c.top) L.push('', `🏷️ ยอดสูงสุด: ${c.top.plate} ${c.top.date} ${fmt(c.top.total)} บาท`);
   return L.join('\n');
 }
+function selSecs(us) { return LV.filter((l) => AP.sel[l.k] && us.some((u) => u.lv.k === l.k)).map((lv) => ({ lv, us: us.filter((u) => u.lv.k === lv.k) })); }
+function selMail(secs) {
+  const n = secs.reduce((a, s) => a + s.us.length, 0), tot = BC.r2(secs.reduce((a, s) => a + s.us.reduce((b, u) => b + u.total, 0), 0)), per = curP().p.per;
+  const who = [...new Set(secs.map((s) => s.lv.who).filter(Boolean))].reverse(), ask = secs.some((s) => s.lv.k > 1);
+  const subject = `${ask ? 'ขออนุมัติ' : 'สรุป'}ค่าซ่อมบำรุงรถ บี-ควิก · ${per} · ${n} คัน รวม ${fmt(tot)} บาท`;
+  const L = [`เรียน ${who.length ? who.join(' / ') : 'ผู้เกี่ยวข้อง'}`, '', `ขอสรุปรายการซ่อมบำรุงรถตามใบเสนอราคาของ บจก.บี-ควิก ${per} จำนวน ${n} คัน รวมเป็นเงิน ${fmt(tot)} บาท (รวมภาษีมูลค่าเพิ่ม) แยกตามช่วงค่าใช้จ่าย ดังนี้`, ''];
+  secs.forEach((s) => { L.push(`■ ${s.lv.t} (${s.lv.act}) — ${s.us.length} คัน รวม ${fmt(s.us.reduce((b, u) => b + u.total, 0))} บาท`);
+    s.us.forEach((u, i) => L.push(`   ${i + 1}) ${u.plate} · ${u.date} · ${groupsOf(u).join(', ')} · ${fmt(u.total)} บาท`)); L.push(''); });
+  L.push(`รวมทั้งหมด ${n} คัน เป็นเงิน ${fmt(tot)} บาท`, 'รายละเอียดรายคันตามไฟล์ภาพที่แนบ', '', ask ? 'จึงเรียนมาเพื่อโปรดพิจารณาอนุมัติ' : 'จึงเรียนมาเพื่อโปรดทราบ', '', 'ขอแสดงความนับถือ');
+  return { subject, body: L.join('\n'), n };
+}
+function selCard(us) {
+  const secs = selSecs(us), m = selMail(secs), have = (k) => us.filter((u) => u.lv.k === k).length;
+  return `<div class="card" id="selx"><h3>ส่งออกตามช่วงค่าใช้จ่ายที่เลือก</h3><p class="sub">เลือกช่วงที่จะใส่ในภาพ PNG และข้อความอีเมล · ไม่มีผลตรวจและหมายเหตุ</p>
+   <div class="filters">${LV.filter((l) => l.k < 4 || have(4)).map((l) => `<label class="tg"><input type="checkbox" data-apsel="${l.k}" ${AP.sel[l.k] ? 'checked' : ''}> ${esc(l.short)} บาท <span class="sub" style="margin:0">(${esc(l.act)} · ${have(l.k)} คัน)</span></label>`).join('')}</div>
+   ${secs.length ? `<div class="filters"><button class="btn gold" data-selx="png">PNG สรุปรายทะเบียน (${m.n} คัน)</button><button class="btn" data-selx="copy">คัดลอกข้อความอีเมล</button><button class="btn" data-selx="open">เปิดในโปรแกรมอีเมล</button></div>
+   <label class="sub" style="display:block;margin:6px 0 2px">หัวเรื่อง</label><input class="search" readonly value="${esc(m.subject)}" style="width:100%;max-width:none">
+   <label class="sub" style="display:block;margin:10px 0 2px">ข้อความ</label><textarea readonly rows="${Math.min(22, m.body.split('\n').length + 1)}" style="width:100%;border:1px solid var(--rule);border-radius:8px;padding:10px;background:var(--card);color:inherit;font:inherit;font-size:14px">${esc(m.body)}</textarea>` : '<div class="empty">เลือกอย่างน้อย 1 ช่วงที่มีรายการ</div>'}</div>`;
+}
 function approve() {
   const C = curP(), us = unitsOf(C.p), g = (k) => us.filter((u) => u.lv.k === k), sum = (a) => BC.r2(a.reduce((s, u) => s + u.total, 0));
-  const card = (l) => { const a = g(l.k); return `<div class="kpi" data-jump="lv${l.k}" tabindex="0"><div class="l">${esc(l.t)} ›</div><div class="v">${a.length} คัน</div><div class="s">${fmt(sum(a))} บาท</div><div class="s">${esc(l.range)}</div><div class="bar ${l.bar}"></div></div>`; };
+  const card = (l) => { const a = g(l.k); return `<div class="kpi" data-jump="lv${l.k}" tabindex="0"><div class="l">${esc(l.t)} ›</div><div class="v">${a.length} คัน</div><div class="s">${fmt(sum(a))} บาท</div><div class="s">${esc(l.act)}</div><div class="bar ${l.bar}"></div></div>`; };
   const table = (a) => `<div class="tbl" style="max-height:none"><table class="stack"><thead><tr><th>#</th><th>ทะเบียน</th><th>วันที่</th><th class="n">ยอดซ่อม</th><th>ใบเสนอราคา / สาขา</th><th>รายการซ่อม</th>${AP.hide ? '' : '<th>ผลตรวจบิล (เห็นเฉพาะคุณ)</th>'}</tr></thead><tbody>
     ${a.map((u, i) => `<tr><td>${i + 1}</td><td style="white-space:nowrap"><b>${esc(u.plate)}</b></td><td style="white-space:nowrap">${esc(u.date)}</td><td class="n"><b>${fmt(u.total)}</b>${u.qs.length > 1 ? `<br><span class="sub" style="margin:0">${u.qs.length} ใบรวมกัน</span>` : ''}</td><td>${u.qs.map((q) => `<span class="mono">${esc(q.quoteNo || '—')}</span> <span class="sub" style="margin:0">${fmt(q.netTotal)}</span>`).join('<br>')}<br><span class="sub" style="margin:0">${esc(u.branch)}</span></td>
       <td style="min-width:320px"><div style="font-weight:600;color:var(--navy2,inherit);margin-bottom:4px">${esc(groupsOf(u).join(' · '))}</div>${u.paid.map((p) => `<div style="display:flex;justify-content:space-between;gap:12px"><span>${esc(p.name)}${p.qty > 1 ? ` <span class="sub" style="margin:0">×${p.qty}</span>` : ''}</span><span class="n">${fmt(p.amt)}</span></div>`).join('')}</td>${AP.hide ? '' : `<td style="white-space:nowrap">${BST(u)}</td>`}</tr>`).join('')}
     <tr style="font-weight:600"><td></td><td colspan="2">รวม ${a.length} คัน</td><td class="n">${fmt(sum(a))}</td><td colspan="${AP.hide ? 2 : 3}"></td></tr></tbody></table></div>`;
-  const sec = (l) => { const a = g(l.k); if (!a.length) return `<div class="card" id="lv${l.k}"><h3>${esc(l.t)}</h3><p class="sub">${esc(l.range)} · ไม่มีรายการในช่วงนี้</p></div>`;
+  const sec = (l) => { const a = g(l.k); if (!a.length) return `<div class="card" id="lv${l.k}"><h3>${esc(l.t)}</h3><p class="sub">${esc(l.act)} · ไม่มีรายการในช่วงนี้</p></div>`;
     const m = mailFor(l, a);
-    return `<div class="card" id="lv${l.k}"><h3>${esc(l.t)}</h3><p class="sub">${esc(l.range)} · ผู้อนุมัติ: <b>${esc(l.who)}</b> · ${a.length} คัน รวม ${fmt(sum(a))} บาท</p>${table(a)}
+    return `<div class="card" id="lv${l.k}"><h3>${esc(l.t)}</h3><p class="sub">${esc(l.act)} · ผู้อนุมัติ: <b>${esc(l.who)}</b> · ${a.length} คัน รวม ${fmt(sum(a))} บาท</p>${table(a)}
      <h4 style="margin:18px 0 6px">ร่างอีเมลขออนุมัติ <span class="sub" style="font-weight:400">ไม่มีผลการตรวจและหมายเหตุ</span></h4>
      <div class="filters"><button class="btn gold" data-mail="${l.k}" data-act="copy">คัดลอกอีเมล</button><button class="btn" data-mail="${l.k}" data-act="open">เปิดในโปรแกรมอีเมล</button><button class="btn" data-mail="${l.k}" data-act="xls">Excel แนบอีเมล</button><button class="btn" data-mail="${l.k}" data-act="png">PNG สรุปรายทะเบียน</button></div>
      <label class="sub" style="display:block;margin:6px 0 2px">หัวเรื่อง</label><input class="search" readonly value="${esc(m.subject)}" style="width:100%;max-width:none">
@@ -1020,26 +1040,30 @@ function approve() {
   const MS = MONTHS();
   return `<div class="filters" style="align-items:center"><span class="sub" style="margin:0">สรุปตาม</span><div class="seg"><button data-apm="week" aria-pressed="${AP.mode === 'week'}">งวด (สัปดาห์)</button><button data-apm="month" aria-pressed="${AP.mode === 'month'}">เดือน</button></div>
    ${AP.mode === 'month' ? `<div class="seg">${MS.map((k) => `<button data-apmon="${k}" aria-pressed="${k === C.p.id}" title="${esc(monNote(k))}">${esc(monLabel(k))}${monNote(k) ? '*' : ''}</button>`).join('')}</div><span class="sub" style="margin:0">นับตามวันที่ในใบเสนอราคา · ไม่ขึ้นกับงวดด้านบน</span>` : '<span class="sub" style="margin:0">เลือกงวดจากแถบด้านบน</span>'}</div>
-  <div class="pills"><span class="pill-h">${AP.mode === 'month' ? 'เดือนที่เลือก' : 'งวดที่เลือก'} <b>${esc(C.p.label)}</b>${C.all ? ` (${esc(periodTxt(ALLW))})` : ''} · ใบเสนอราคา ${C.p.quotes.length} ใบ${AP.mode === 'month' && monNote(C.p.id) ? ` · <b>${esc(monNote(C.p.id))}</b>` : ''}</span><span class="pill-h">1 คัน = ทะเบียนเดียวกัน วันที่ใบเสนอราคาเดียวกัน (รวมยอดทุกใบ) · ไม่นับใบ 0 บาท</span><label class="pill-h tg" style="cursor:pointer"><input type="checkbox" id="apHide" ${AP.hide ? 'checked' : ''}> ซ่อนผลตรวจบนหน้าจอ</label><span class="pill-h" data-pngall="1" tabindex="0" style="cursor:pointer;border-color:var(--gold)">PNG สรุปรายทะเบียน ทุกระดับ ⇩</span><span class="pill-h" data-jump="rep" tabindex="0" style="cursor:pointer">สรุปเทียบราย${UN()} ›</span></div>
+  <div class="pills"><span class="pill-h">${AP.mode === 'month' ? 'เดือนที่เลือก' : 'งวดที่เลือก'} <b>${esc(C.p.label)}</b>${C.all ? ` (${esc(periodTxt(ALLW))})` : ''} · ใบเสนอราคา ${C.p.quotes.length} ใบ${AP.mode === 'month' && monNote(C.p.id) ? ` · <b>${esc(monNote(C.p.id))}</b>` : ''}</span><span class="pill-h">1 คัน = ทะเบียนเดียวกัน วันที่ใบเสนอราคาเดียวกัน (รวมยอดทุกใบ) · ไม่นับใบ 0 บาท</span><label class="pill-h tg" style="cursor:pointer"><input type="checkbox" id="apHide" ${AP.hide ? 'checked' : ''}> ซ่อนผลตรวจบนหน้าจอ</label><span class="pill-h" data-jump="rep" tabindex="0" style="cursor:pointer">สรุปเทียบราย${UN()} ›</span></div>
   <div class="kpis">${LV.filter((l) => l.k < 4 || g(4).length).map(card).join('')}</div>
+  ${selCard(us)}
   ${sec(LV[1])}${sec(LV[2])}${g(4).length ? sec(LV[3]) : ''}
-  <div class="card" id="lv1"><h3>${esc(LV[0].t)}</h3><p class="sub">${esc(LV[0].range)} · ${l1.length} คัน รวม ${fmt(sum(l1))} บาท · ไม่ต้องส่งอีเมล <a href="#" data-l1="1">${AP.l1 ? 'ซ่อนรายการ' : 'แสดงรายการ'}</a></p>${AP.l1 ? table(l1) : ''}</div>
+  <div class="card" id="lv1"><h3>${esc(LV[0].t)}</h3><p class="sub">${esc(LV[0].act)} · ${l1.length} คัน รวม ${fmt(sum(l1))} บาท · ไม่ต้องส่งอีเมล <a href="#" data-l1="1">${AP.l1 ? 'ซ่อนรายการ' : 'แสดงรายการ'}</a></p>${AP.l1 ? table(l1) : ''}</div>
   ${reportCard()}`;
 }
 window.__nx = { W: () => W, unitsOf, catOf };
-$('#page').addEventListener('change', (e) => { if (e.target.id === 'apHide') { AP.hide = e.target.checked; render(); } });
+$('#page').addEventListener('change', (e) => { if (e.target.id === 'apHide') { AP.hide = e.target.checked; render(); } const c = e.target.closest('[data-apsel]'); if (c) { AP.sel[c.dataset.apsel] = c.checked; const y = scrollY; render(); scrollTo(0, y); } });
 $('#page').addEventListener('click', async (e) => {
-  if (e.target.closest('[data-pngall]')) { const us = unitsOf(curP().p); return platePng(LV.map((lv) => ({ lv, us: us.filter((u) => u.lv.k === lv.k) }))); }
   const am = e.target.closest('[data-apm]'); if (am) { AP.mode = am.dataset.apm; render(); return; }
   const mo = e.target.closest('[data-apmon]'); if (mo) { AP.month = mo.dataset.apmon; render(); return; }
   const j = e.target.closest('[data-jump]'); if (j) { document.getElementById(j.dataset.jump)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   if (e.target.closest('[data-l1]')) { e.preventDefault(); AP.l1 = !AP.l1; render(); document.getElementById('lv1')?.scrollIntoView({ block: 'start' }); return; }
   const copy = async (t, msg) => { try { await navigator.clipboard.writeText(t); } catch { const x = document.createElement('textarea'); x.value = t; document.body.appendChild(x); x.select(); document.execCommand('copy'); x.remove(); } toast(msg); };
+  const sx = e.target.closest('[data-selx]'); if (sx) { const secs = selSecs(unitsOf(curP().p)), m = selMail(secs);
+    if (sx.dataset.selx === 'png') return platePng(secs);
+    if (sx.dataset.selx === 'copy') return copy(`หัวเรื่อง: ${m.subject}\n\n${m.body}`, 'คัดลอกหัวเรื่องและข้อความแล้ว แนบภาพ PNG แล้วส่งได้เลย');
+    const href = `mailto:?subject=${encodeURIComponent(m.subject)}&body=${encodeURIComponent(m.body)}`; if (href.length > 1900) toast('ข้อความยาว บางโปรแกรมอีเมลอาจตัดท้าย ถ้าไม่ครบให้ใช้ปุ่มคัดลอก'); location.href = href; return; }
   const rp = e.target.closest('[data-rep]');
   if (rp) { if (rp.dataset.rep === 'copy') return copy(repText(), 'คัดลอกรายงานแล้ว วางในอีเมลหรือ LINE ได้เลย');
     if (!window.XLSX) { toast('โหลดตัวสร้าง Excel ไม่ได้'); return; }
     const U = UN(), ps = periods(), reps = ps.map(weekRep), cats = [...new Set(reps.flatMap((r) => Object.keys(r.cat)))], wb = XLSX.utils.book_new();
-    const a1 = [[`สรุปการซ่อมบำรุงรถ (บี-ควิก) เทียบราย${U}`], ['จากใบเสนอราคาที่อนุมัติ · 1 คัน = ทะเบียน + วันที่'], [], [U, 'จำนวนคัน', 'ยอดซ่อมรวม', 'เฉลี่ยต่อคัน', ...LV.flatMap((l) => [`${l.t.split(' · ')[0]} คัน`, `${l.t.split(' · ')[0]} บาท`]), `ผลต่างยอดจาก${U}ก่อน`]];
+    const a1 = [[`สรุปการซ่อมบำรุงรถ (บี-ควิก) เทียบราย${U}`], ['จากใบเสนอราคาที่อนุมัติ · 1 คัน = ทะเบียน + วันที่'], [], [U, 'จำนวนคัน', 'ยอดซ่อมรวม', 'เฉลี่ยต่อคัน', ...LV.flatMap((l) => [`${l.short} คัน`, `${l.short} บาท`]), `ผลต่างยอดจาก${U}ก่อน`]];
     reps.forEach((r, i) => a1.push([r.w.label, r.n, r.tot, r.avg, ...r.lv.flatMap((x) => [x.n, x.amt]), i ? BC.r2(r.tot - reps[i - 1].tot) : '']));
     const s1 = XLSX.utils.aoa_to_sheet(a1); s1['!cols'] = a1[3].map((h, i) => ({ wch: i ? 14 : 14 })); XLSX.utils.book_append_sheet(wb, s1, `เทียบราย${U}`);
     const a2 = [['ยอดซ่อมตามหมวด (บาท)'], [], ['หมวด', ...reps.map((r) => r.w.label)], ...cats.map((c) => [c, ...reps.map((r) => r.cat[c] || 0)])];
@@ -1054,7 +1078,7 @@ $('#page').addEventListener('click', async (e) => {
     const aoa = [[`ขออนุมัติค่าซ่อมบำรุงรถ ${l.range}`], [`เรียน ${l.who} · ${curP().p.per}`], [], ['ลำดับ', 'ทะเบียน', 'วันที่', 'ยอดซ่อม (บาท)', 'ใบเสนอราคา', 'สาขา บี-ควิก', 'เลขไมล์', 'รายการซ่อม']];
     a.forEach((u, i) => aoa.push([i + 1, u.plate, u.date, u.total, u.qs.map((q) => q.quoteNo).join(', '), u.branch, u.km || '', u.paid.map((p) => `${p.name}${p.qty > 1 ? ` (${p.qty})` : ''} ${fmt(p.amt)}`).join('\n')]));
     aoa.push([], ['', 'รวม', `${a.length} คัน`, BC.r2(a.reduce((s, u) => s + u.total, 0))]);
-    const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [6, 11, 11, 14, 32, 26, 10, 80].map((w) => ({ wch: w })); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, `ระดับ ${l.k}`);
+    const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [6, 11, 11, 14, 32, 26, 10, 80].map((w) => ({ wch: w })); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, l.short.replace(/,/g, ''));
     XLSX.writeFile(wb, `NIMEX-Approval-L${l.k}-${AP.mode === 'month' ? 'M' : ''}${curP().p.tag}.xlsx`); }
 });
 
