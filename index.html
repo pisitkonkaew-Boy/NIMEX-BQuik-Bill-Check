@@ -1303,36 +1303,5 @@ $('#xls').onclick = () => {
 render(); bqCount();
 }
 </script>
-<script>/* ส่งค่าซ่อมไป NIMEX Car Performance: ยอดรวม VAT ต่อทะเบียนต่อเดือน (ตามวันที่รับบริการ) ไม่ส่งรายละเอียดบิลหรือสแกน
-   บิลที่ถูกยกเลิก (มีเลขที่ยกเลิกบิล) และใบลดหนี้ที่จับคู่กับบิลนั้นได้ ไม่นับ · ใบลดหนี้ที่ไม่พบบิลเดิมนับเป็นยอดติดลบ */
-(()=>{const API='https://script.google.com/macros/s/AKfycbxq0VrppwnbM8_YOUY1Ffna3vFNpq4ZsurIkmHCc2KDmThjLpnNz3sZDe8IES2YTCRehA/exec';
- const ss=(k)=>{try{return sessionStorage.getItem(k)}catch(e){return null}},ls=(k)=>{try{return localStorage.getItem(k)}catch(e){return null}};
- const keyOf=()=>ss('fleet-key')||ss('nimex-admin-key')||ls('nimex-hub-key');
- const ymd=(d)=>d?`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`:'';
- function build(){const BC=window.BillCheck,all=new Map();window.WEEKS.forEach((w)=>w.bills.forEach((b)=>all.set(b.receiptNo,b)));
-  const L=[...all.values()],cancelled=new Set(L.filter((b)=>b.cancelNo).map((b)=>b.cancelNo)),agg={};let from=null,upto=null;
-  window.WEEKS.forEach((w)=>{const f=BC.parseDate(w.meta.from),t=BC.parseDate(w.meta.to);if(f&&(!from||f<from))from=f;if(t&&(!upto||t>upto))upto=t});
-  L.forEach((b)=>{if(b.cancelNo)return;const credit=/^RTT/i.test(b.receiptNo)||b.total<0;if(credit&&cancelled.has(b.receiptNo))return;
-   const d=BC.parseDate(b.date),p=BC.normPlate(b.plate);if(!d||!p)return;const m=`${d.getFullYear()+543}-${String(d.getMonth()+1).padStart(2,'0')}`,k=m+'|'+p;
-   const o=agg[k]||(agg[k]=[m,p,0,0]);o[2]=Math.round((o[2]+(+b.total||0))*100)/100;if(!credit)o[3]++});
-  return{rows:Object.values(agg).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:a[1]<b[1]?-1:1),from:ymd(from),upto:ymd(upto)}}
- const sig=(x)=>x.from+'|'+x.upto+'|'+x.rows.length+'|'+x.rows.reduce((s,r)=>s+r[2],0).toFixed(2);
- async function send(key,x){const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({a:'repair',key,rows:x.rows,from:x.from,upto:x.upto})});const j=await r.json();if(!j.ok)throw new Error(j.error||'failed');try{localStorage.setItem('bq-rep-sent',sig(x))}catch(e){}}
- function ui(){if(document.getElementById('repsync'))return;const box=document.createElement('div');box.id='repsync';
-  box.style.cssText='position:fixed;right:16px;bottom:16px;z-index:60;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 32px)';
-  box.innerHTML='<span id="repsync-m" role="status" style="font-size:13px;background:var(--card);border:1px solid var(--rule);border-radius:8px;padding:6px 10px" hidden></span><input id="repsync-k" type="password" placeholder="รหัสผู้ดูแล" aria-label="รหัสผู้ดูแลระบบ NIMEX" autocomplete="current-password" style="min-height:38px;border-radius:8px;border:1px solid var(--rule);padding:0 10px" hidden><button class="btn gold" id="repsync-b" type="button">ส่งค่าซ่อมไป Car Performance</button>';
-  document.body.appendChild(box);const M=box.querySelector('#repsync-m'),K=box.querySelector('#repsync-k'),B=box.querySelector('#repsync-b');
-  const say=(t)=>{M.hidden=!t;M.textContent=t};
-  async function run(auto){const x=build();if(!x.rows.length){say('ไม่พบบิลที่ส่งได้');return}let key=keyOf();if(!key&&K.value)key=K.value;
-   if(!key){K.hidden=false;K.focus();say('ใส่รหัสผู้ดูแลระบบ NIMEX แล้วกดส่งอีกครั้ง');return}
-   B.disabled=true;say(auto?'กำลังส่งค่าซ่อมไป Car Performance อัตโนมัติ…':'กำลังส่ง…');
-   try{await send(key,x);if(K.value){try{sessionStorage.setItem('fleet-key',K.value)}catch(e){}}K.hidden=true;K.value='';say(`ส่งค่าซ่อมแล้ว ${x.rows.length} รายการ (ทะเบียน×เดือน) · บิลวันที่ ${x.from} ถึง ${x.upto}`)}
-   catch(e){say(e.message==='denied'?'รหัสผู้ดูแลไม่ถูกต้อง':'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง');if(e.message==='denied'){try{sessionStorage.removeItem('fleet-key')}catch(x){}K.hidden=false}}
-   finally{B.disabled=false}}
-  B.onclick=()=>run(false);K.addEventListener('keydown',(e)=>{if(e.key==='Enter')run(false)});
-  /* ส่งให้อัตโนมัติเมื่อมีรหัสผู้ดูแลในเบราว์เซอร์นี้ (เข้าสู่ระบบจาก Hub แล้ว) และข้อมูลเปลี่ยนจากครั้งก่อน */
-  try{const x=build();if(keyOf()&&x.rows.length&&ls('bq-rep-sent')!==sig(x))run(true)}catch(e){}}
- const t=setInterval(()=>{if(window.WEEKS&&window.BillCheck&&!document.getElementById('cover')){clearInterval(t);setTimeout(ui,300)}},500);
-})();</script>
 </body>
 </html>
