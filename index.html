@@ -591,7 +591,10 @@ const KEYWEEK = new Map(); W.forEach((w) => { w.out.results.forEach((r) => KEYWE
 const NB = {};
 const notesW = (id) => NB[id] || (NB[id] = ls.get('nx.notes.' + id) || {});
 const weekOfKey = (k) => KEYWEEK.get(k) || (wk().all ? W.at(-1).id : wk().id);
-const noteOf = (k) => notesW(weekOfKey(k))[k] || {};
+// notes saved under a period id that no longer exists (periods re-cut into Monday–Sunday cycles) are found and moved to the bill's current period
+const ORPHAN = (() => { try { return Object.keys(localStorage).filter((k) => k.startsWith('nx.notes.') && !WEEK.has(k.slice(9))).map((k) => k.slice(9)); } catch { return []; } })();
+const noteOf = (k) => { const id = weekOfKey(k), n = notesW(id); if (n[k]) return n[k];
+  for (const o of ORPHAN) { const m = notesW(o); if (m[k]) { n[k] = m[k]; ls.set('nx.notes.' + id, n); return n[k]; } } return {}; };
 function saveNote(k, patch) { const id = weekOfKey(k), n = notesW(id); n[k] = { ...(n[k] || {}), ...patch, at: new Date().toISOString() }; ls.set('nx.notes.' + id, n); }
 const billNote = (r) => noteOf(r.receiptNo);
 // a bill the user ticked as reviewed counts as passed (the original verdict stays visible in its detail)
